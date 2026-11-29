@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>승강장 재생 · 하차 파도 지도</title>
+<meta name="description" content="4호선 승강장에 열차가 들어올 때 칸마다 몇 명이 내려 어느 계단으로 몰리는지, 공개 데이터의 하루를 그대로 재생해요.">
+<meta name="theme-color" content="#F5F2EC">
+<meta property="og:title" content="승강장 재생 · 하차 파도 지도">
+<meta property="og:image" content="https://choihello.github.io/hacha-wave/og.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/replay.css?v=1">
+</head>
+<body class="wide">
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#17264A"/><path d="M8 30c4 0 5-8 9-8s5 12 9 12 5-18 9-18 4 8 6 8" fill="none" stroke="#E8542A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>하차 파도 지도</b></a>
+  <nav class="nav" aria-label="화면"><a href="./">지도</a><a class="on" href="replay.html">승강장 재생</a><a href="about.html">계산 방법</a></nav>
+</div></header>
+
+<div class="rbar"><div class="wrap">
+  <label class="pick"><span>역</span><select id="selSt"></select></label>
+  <label class="pick"><span>날짜</span><select id="selDay"></select></label>
+  <label class="pick"><span>시간</span><select id="selWin"></select></label>
+  <div class="tl" id="tl"><div class="bar"></div><div class="fill" id="tlFill"></div><div id="tlTicks"></div><div class="knob" id="tlKnob"></div></div>
+  <div class="clock num" id="clock">07:00:00</div>
+  <div class="ctl"><button class="ib play" id="bplay" aria-label="멈춤">❚❚</button><button class="ib" id="bslow" aria-label="느리게">−</button><span class="spd num" id="speedLbl">×20</span><button class="ib" id="bfast" aria-label="빠르게">+</button></div>
+</div></div>
+
+<main class="wrap rmain">
+  <div class="rgrid">
+    <div class="rcenter">
+      <div class="card scene" id="scene">
+        <div class="scene-in" id="sceneIn">
+          <canvas id="gl"></canvas>
+          <div class="ov" id="ov"></div>
+          <div class="sc-top"><div class="title" id="scTitle">승강장</div><div class="sub" id="scSub"></div><div class="dirpill" id="dirPill"></div></div>
+          <div class="alertpill" id="alertPill"></div>
+          <div class="sc-legend"><span><i style="background:#17264A"></i>내린 사람</span><span><i style="background:#E8542A"></i>큰 파도 열차</span><span><i style="background:#17264A;border-radius:2px"></i>계단</span><span><i style="background:#2E8B57;border-radius:2px"></i>에스컬레이터</span><span><i style="background:#7A5195;border-radius:2px"></i>엘리베이터</span></div>
+          <div class="views" id="views"><button data-v="all" class="on">전체</button><button data-v="front">앞쪽 칸</button><button data-v="back">뒤쪽 칸</button><button data-v="top">위에서</button></div>
+          <div class="tipbox" id="tipbox"></div>
+          <div id="nogl">이 브라우저에서는 3D 화면을 그릴 수 없어요.</div>
+        </div>
+      </div>
+      <div class="card groups" id="groups"></div>
+      <div class="card log"><div class="h4" style="margin-top:0">도착한 열차 <small>누르면 그 시각으로 가요</small></div>
+        <div class="tablewrap"><table class="t"><thead><tr><th>도착</th><th>편성</th><th>세 역 앞 예상</th><th>내린 사람</th><th id="thHot">뒤쪽</th><th>결과</th></tr></thead><tbody id="log"></tbody></table></div>
+      </div>
+    </div>
+
+    <aside class="rside">
+      <div class="card side">
+        <div class="alert" id="alert"><div class="k" id="aK"></div><div class="h" id="aH"></div><div class="cd num" id="aCd"></div><div class="s" id="aS"></div></div>
+        <div class="h4" style="margin-top:0" id="upcTitle">들어오는 열차</div>
+        <div id="upc"></div>
+        <div class="basis" id="basis"></div>
+      </div>
+      <div class="card citizen">
+        <div class="tagl">타는 사람에게 보이는 안내</div>
+        <h3 id="cTitle">하차</h3>
+        <div class="route">다음 열차 <b class="num" id="nextTrain">--:--</b></div>
+        <div class="pc">
+          <div class="k" id="cK">내릴 때 붐비는 칸</div>
+          <div class="strip" id="strip"></div>
+          <div class="stripN" id="stripN"></div>
+          <div class="legend"><span><i class="sq" style="background:#E8542A"></i>붐빔</span><span><i class="sq" style="background:#F5B9A3"></i>보통</span><span><i class="sq" style="background:#DCE2EA"></i>여유</span></div>
+        </div>
+        <div class="tip" id="tip"></div>
+        <div class="pc"><div class="k">곧 도착하는 열차</div><div id="soon"></div></div>
+      </div>
+    </aside>
+  </div>
+  <p class="note rnote" id="rnote"></p>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <b>하차 파도 지도</b> · 공개 데이터에 남은 하루를 그대로 다시 틀어요. 실시간 화면이 아니에요. 사람 점은 3명을 뜻하고, 걷고 줄 서는 모습은 그림으로 옮긴 거예요.<br>
+  자료: 서울교통공사 「4호선 열차 칸별 혼잡도 정보」(공공데이터포털, 2026년 6~7월) · 빠른하차 정보. 서울교통공사가 운영하는 서비스가 아니에요. · <a href="about.html">계산 방법과 한계</a>
+</div></footer>
+<script type="module" src="js/replay.js?v=1"></script>
+</body>
+</html>

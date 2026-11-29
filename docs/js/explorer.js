@@ -1,0 +1,166 @@
+// 하차 파도 지도 · 노선 지도 화면
+const $ = id => document.getElementById(id);
+const [D, ALERTS] = await Promise.all([fetch('data/map.json').then(r => r.json()), fetch('data/alerts.json').then(r => r.json())]);
+const ST = D.stations, NS = ST.length, S0 = D.slot0, NSLOT = D.slots;
+const DIRNAME = { 하행: '사당 방면', 상행: '진접 방면' };
+const MINN = 5;
+const state = { day: 'wd', dir: '하행', slot: 8, sid: 's16', playing: false };
+
+// 주소에 상태를 담아 둔다: #wd/하행/0800/s16
+function readHash() {
+  const h = decodeURIComponent(location.hash.slice(1)).split('/');
+  if (h.length < 4) return;
+  if (h[0] === 'wd' || h[0] === 'we') state.day = h[0];
+  if (h[1] === '하행' || h[1] === '상행') state.dir = h[1];
+  const t = +h[2].slice(0, 2) * 4 + Math.floor(+h[2].slice(2) / 15) - S0; if (t >= 0 && t < NSLOT) state.slot = t;
+  if (ST.some(s => s.id === h[3])) state.sid = h[3];
+}
+const hhmm = sl => { const q = sl + S0; return String(q / 4 | 0).padStart(2, '0') + ':' + String(q % 4 * 15).padStart(2, '0'); };
+const slotLbl = sl => `${hhmm(sl)}~${hhmm(sl + 1)}`;
+function writeHash() { history.replaceState(null, '', `#${state.day}/${state.dir}/${hhmm(state.slot).replace(':', '')}/${state.sid}`); }
+
+// 색: 칸마다 내리는 사람 0 → 100명
+const STOPS = [[0, [239, 235, 228]], [12, [250, 221, 208]], [35, [245, 160, 128]], [65, [232, 84, 42]], [100, [140, 32, 10]]];
+function heat(v) {
+  v = Math.max(0, Math.min(100, v));
+  for (let i = 1; i < STOPS.length; i++) if (v <= STOPS[i][0]) {
+    const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], u = (v - a) / (b - a);
+    return `rgb(${ca.map((c, k) => Math.round(c + (cb[k] - c) * u)).join(',')})`;
+  }
+}
+$('scaleBar').style.background = `linear-gradient(90deg, ${[0, 12, 35, 65, 100].map(v => `${heat(v)} ${v}%`).join(',')})`;
+$('carNums').innerHTML = Array.from({ length: 10 }, (_, i) => `<span>${i + 1}</span>`).join('');
+$('fStops').textContent = Math.round(D.stops / 10000) + '만';
+$('fDays').textContent = D.days[2] + '일';
+$('fTrains').textContent = D.trains + '편성';
+
+const M = () => D.m[`${state.day}_${state.dir}`];
+const order = () => state.dir === '하행' ? ST.map((_, i) => i) : ST.map((_, i) => NS - 1 - i);
+const idxOf = sid => ST.findIndex(s => s.id === sid);
+const toward = i => state.dir === '하행' ? (ST[i + 1]?.name ?? '남태령') : (ST[i - 1]?.name ?? null);
+const isTerm = i => D.terminus[state.dir].includes(ST[i].name);
+
+// ---------- 노선 표 ----------
+let rowEls = [];
+function buildRows() {
+  const box = $('rows'); box.innerHTML = ''; rowEls = [];
+  for (const i of order()) {
+    const s = ST[i], b = document.createElement('button');
+    b.className = 'row'; b.dataset.i = i; b.type = 'button';
+    b.innerHTML = `<div class="nm ${s.transfer.length ? 'tr' : ''}">${s.name}${s.transfer.length ? `<small>환승</small>` : ''}</div><div class="cells">${'<i></i>'.repeat(10)}</div><div class="tot"><span class="num"></span><i></i></div>`;
+    b.onclick = () => { state.sid = s.id; stop(); render(); if (narrow()) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    box.appendChild(b); rowEls[i] = b;
+  }
+  $('dirHint').textContent = '· 위에서 아래로 달려요';
+}
+function paintRows() {
+  const m = M(), sl = state.slot;
+  let mx = 1; for (let i = 0; i < NS; i++) mx = Math.max(mx, m.tot[i][sl]);
+  mx = Math.max(mx, 200);
+  for (let i = 0; i < NS; i++) {
+    const el = rowEls[i], n = m.n[i][sl], cells = el.children[1], tot = el.children[2];
+    const low = n < MINN; cells.classList.toggle('low', low);
+    const c = m.cars[i][sl];
+    for (let k = 0; k < 10; k++) cells.children[k].style.background = low ? '' : heat(c[k]);
+    const t = m.tot[i][sl];
+    tot.firstChild.textContent = low ? '–' : t; tot.lastChild.style.width = low ? '0' : Math.round(t / mx * 62) + 'px';
+    tot.classList.toggle('big', !low && t >= 150);
+    el.classList.toggle('sel', ST[i].id === state.sid);
+    el.setAttribute('aria-label', `${ST[i].name} ${low ? '자료 적음' : `열차 한 대에 ${t}명 하차`}`);
+  }
+}
+
+// ---------- 역 상세 ----------
+const narrow = () => matchMedia('(max-width: 1040px)').matches;
+const FN = { 계단: ['st', '계단'], 에스컬레이터: ['es', '에스컬레이터'], 엘리베이터: ['el', '엘리베이터'] };
+function best3(c) { let b = 0, bs = -1; for (let a = 0; a <= 7; a++) { const s = c[a] + c[a + 1] + c[a + 2]; if (s > bs) { bs = s; b = a; } } return [b, bs]; }
+function facText(list) {
+  const by = {}; for (const f of list) (by[f.type] ??= []).push(`${f.car}-${f.door}`);
+  return Object.entries(by).map(([t, a]) => `${a.join('·')} ${t}`).join('와 ');
+}
+function renderDetail() {
+  const i = idxOf(state.sid), s = ST[i], m = M(), sl = state.slot, n = m.n[i][sl];
+  const el = $('detail'), tw = toward(i), key = `${s.id}_${state.dir}`, A = ALERTS[key];
+  const fac = D.fac[s.id]?.[state.dir]?.fac;
+  const tags = [...s.transfer.map(t => `<span class="tag t">${t}${/^\d$/.test(t) ? '호선' : '선'} 환승</span>`), isTerm(i) ? '<span class="tag o">종착 · 모두 내려요</span>' : ''].join('');
+  let h = `<h2>${s.name}</h2><div class="sub">${DIRNAME[state.dir]}${tw ? ` · 다음 역 ${tw}` : ''} · ${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)}</div>${tags ? `<div class="tags">${tags}</div>` : ''}`;
+  if (n < MINN) {
+    h += `<div class="say calm">이 시간에는 무게를 재는 열차가 <b>${n}대</b>밖에 서지 않았어요. 다른 시간대를 골라 보세요.</div>`;
+  } else {
+    const c = m.cars[i][sl], tot = m.tot[i][sl], sum = c.reduce((a, b) => a + b, 0) || 1, mxc = Math.max(...c, 1);
+    const [b0, bs] = best3(c), share = Math.round(bs / sum * 100), skew = share >= 40, hot = k => skew && k >= b0 && k <= b0 + 2;
+    h += `<div class="kpis"><div class="${tot >= 150 ? 'hot' : ''}"><b class="num">${tot}명</b>열차 한 대 평균</div><div><b class="num">${m.p90[i][sl]}명</b>많은 날(상위 10%)</div><div><b class="num">${n}대</b>잰 열차</div></div>`;
+    h += `<div class="h4">몇 번째 칸에서 내리나<small>◀ 1 = 맨 앞 칸${tw ? ` · ${tw} 쪽` : ''}</small></div>`;
+    h += `<div class="carchart">${c.map((v, k) => `<div class="c ${tot >= 40 && hot(k) ? 'hot' : ''}"><div class="v num">${Math.round(v) || ''}</div><div class="b" style="height:${Math.round(v / mxc * 100)}%"></div></div>`).join('')}</div>`;
+    h += `<div class="carn">${c.map((_, k) => `<span>${k + 1}</span>`).join('')}</div>`;
+    if (fac) {
+      h += `<div class="facrow">${c.map((_, k) => `<div>${fac.filter(f => f.car === k + 1).map(f => `<i class="fi ${FN[f.type][0]}" title="${f.car}-${f.door} ${f.type}"></i>`).join('')}</div>`).join('')}</div>`;
+      h += `<div class="legend"><span><i class="fi st"></i> 계단</span><span><i class="fi es"></i> 에스컬레이터</span><span><i class="fi el"></i> 엘리베이터</span><span>그 칸 문 앞에 있어요</span></div>`;
+    }
+    if (tot >= 40) {
+      const hotFac = fac ? fac.filter(f => f.car >= b0 + 1 && f.car <= b0 + 3 && f.type !== '엘리베이터') : [];
+      let say = skew ? `내리는 사람의 <b>${share}%</b>가 <b>${b0 + 1}~${b0 + 3}번째 칸</b>에서 나와요.` : `칸마다 비슷하게 내려요. 가장 많은 ${b0 + 1}~${b0 + 3}번째 칸이 <b>${share}%</b>예요.`;
+      if (skew && hotFac.length) say += ` 그 앞 ${facText(hotFac)}이 가장 붐벼요.`;
+      if (fac) {
+        // 덜 붐비는 계단: 같은 승강장에서 하차가 가장 적게 지나가는 계단·에스컬레이터
+        const others = fac.filter(f => f.type !== '엘리베이터' && !(f.car >= b0 + 1 && f.car <= b0 + 3));
+        if (others.length && skew) {
+          const load = f => (c[f.car - 2] ?? 0) * .5 + c[f.car - 1] + (c[f.car] ?? 0) * .5;
+          const calm = others.reduce((a, b) => load(b) < load(a) ? b : a);
+          const types = [...new Set(others.filter(f => f.car === calm.car && f.door === calm.door).map(f => f.type))].join('·');
+          say += ` 출구가 같은 방향이라면 <b>${calm.car}-${calm.door} ${types}</b> 쪽이 한산해요.`;
+        }
+      }
+      h += `<div class="say ${skew ? '' : 'calm'}">${say}</div>`;
+    } else h += `<div class="say calm">이 시간에는 내리는 사람이 적어요. 열차 한 대에 <b>${tot}명</b>쯤이에요.</div>`;
+    if (!isTerm(i) && m.on[i][sl] > Math.max(20, tot * .5)) h += `<p class="note">이 시간 이 역은 타는 사람이 더 많아요(한 대에 약 ${m.on[i][sl]}명). 타고 내리는 사람이 섞이면 내린 사람을 실제보다 적게 잡아요.</p>`;
+  }
+  // 하루 흐름
+  const T = m.tot[i], P = m.p90[i], N = m.n[i], ymx = Math.max(60, ...P.map((v, k) => N[k] >= MINN ? v : 0));
+  const X = k => (k + .5) / NSLOT * 400, Y = v => 80 - v / ymx * 72;
+  const pts = arr => arr.map((v, k) => `${X(k).toFixed(1)},${Y(N[k] >= MINN ? v : 0).toFixed(1)}`).join(' ');
+  h += `<div class="h4">하루 흐름<small>굵은 선 평균 · 옅은 선 많은 날</small></div>
+  <svg class="spark" id="spark" viewBox="0 0 400 84" preserveAspectRatio="none" role="img" aria-label="시간대별 하차"><polygon points="0,80 ${pts(T)} 400,80" fill="#17264A" opacity=".12"/><polyline points="${pts(P)}" fill="none" stroke="#E8542A" stroke-width="1.2" opacity=".55" vector-effect="non-scaling-stroke"/><polyline points="${pts(T)}" fill="none" stroke="#17264A" stroke-width="2" vector-effect="non-scaling-stroke"/><line x1="${X(sl)}" x2="${X(sl)}" y1="0" y2="80" stroke="#E8542A" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+  <div class="sparkx"><span>06시</span><span>10시</span><span>14시</span><span>18시</span><span>23시</span></div>`;
+  if (A && state.day === 'wd') {
+    const lead = Math.round(A.lead_med / 60);
+    h += `<div class="alertbox"><div class="k">큰 파도 미리 알기 · 평일 ${String(A.peak[0]).padStart(2, '0')}~${String(A.peak[1] + 1).padStart(2, '0')}시</div>세 역 앞 ${A.up3}을 떠날 때의 무게로 도착 약 ${lead}분 전에 하차를 예상해요. 7월에는 ${A.thr_big}명 넘게 내린 큰 파도 <b>${A.big}번 가운데 ${A.tp}번</b>을 미리 알렸고, 알림 ${A.alerts}번 가운데 ${A.fp}번은 큰 파도가 아니었어요.</div>`;
+  }
+  if (D.replay[key]) h += `<a class="btn orange" href="replay.html?st=${s.id}&dir=${encodeURIComponent(state.dir)}">승강장에서 재생해 보기 →</a>`;
+  else if (!fac) h += `<p class="note">이 역은 문과 계단을 잇는 자료를 아직 넣지 못했어요. 칸별 하차만 보여요.</p>`;
+  el.innerHTML = h;
+  $('spark').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); setSlot(Math.floor((ev.clientX - r.left) / r.width * NSLOT)); };
+}
+
+// ---------- 이 시간에 큰 역 ----------
+function renderTop() {
+  const sl = state.slot, list = [];
+  for (const d of D.dirs) { const m = D.m[`${state.day}_${d}`]; for (let i = 0; i < NS; i++) if (m.n[i][sl] >= MINN) list.push({ i, d, v: m.tot[i][sl], c: m.cars[i][sl] }); }
+  list.sort((a, b) => b.v - a.v);
+  $('twDesc').textContent = `${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)}, 두 방향을 합쳐 열차 한 대에서 내리는 사람이 많은 순서예요.`;
+  $('topwaves').innerHTML = list.slice(0, 5).map((o, r) => { const [b0] = best3(o.c); return `<button class="card tw" data-i="${o.i}" data-d="${o.d}"><div class="r">${r + 1} · ${DIRNAME[o.d]}</div><div class="s">${ST[o.i].name}</div><div class="v num">${o.v}<small>명 · ${b0 + 1}~${b0 + 3}번째 칸</small></div></button>`; }).join('');
+  document.querySelectorAll('.tw').forEach(b => b.onclick = () => { stop(); const ch = state.dir !== b.dataset.d; state.dir = b.dataset.d; state.sid = ST[+b.dataset.i].id; if (ch) { syncSeg(); buildRows(); } render(); $('line').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+}
+
+// ---------- 조작 ----------
+function render() {
+  $('nowLbl').textContent = slotLbl(state.slot); $('slot').value = state.slot;
+  paintRows(); renderDetail(); renderTop(); writeHash();
+}
+function setSlot(v) { state.slot = Math.max(0, Math.min(NSLOT - 1, v)); render(); }
+function syncSeg() {
+  document.querySelectorAll('#segDay button').forEach(b => b.classList.toggle('on', b.dataset.v === state.day));
+  document.querySelectorAll('#segDir button').forEach(b => b.classList.toggle('on', b.dataset.v === state.dir));
+}
+let timer = null;
+function stop() { state.playing = false; clearInterval(timer); $('bPlay').textContent = '▶'; }
+function play() { state.playing = true; $('bPlay').textContent = '❚❚'; timer = setInterval(() => { state.slot = (state.slot + 1) % NSLOT; $('nowLbl').textContent = slotLbl(state.slot); $('slot').value = state.slot; paintRows(); renderDetail(); }, 650); }
+$('bPlay').onclick = () => state.playing ? (stop(), render()) : play();
+$('bPrev').onclick = () => { stop(); setSlot(state.slot - 1); };
+$('bNext').onclick = () => { stop(); setSlot(state.slot + 1); };
+$('slot').max = NSLOT - 1;
+$('slot').oninput = e => { stop(); setSlot(+e.target.value); };
+document.querySelectorAll('#segDay button').forEach(b => b.onclick = () => { state.day = b.dataset.v; syncSeg(); render(); });
+document.querySelectorAll('#segDir button').forEach(b => b.onclick = () => { state.dir = b.dataset.v; syncSeg(); buildRows(); render(); });
+
+readHash(); syncSeg(); buildRows(); render();

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하차 파도 지도 · 4호선 계단 앞이 붐비는 시간</title>
+<meta name="description" content="서울 지하철 4호선 28개 역에서 열차가 설 때 몇 번째 칸에서 몇 명이 내리는지, 어느 계단 앞이 붐비는지 열차가 잰 무게로 계산했어요.">
+<meta name="theme-color" content="#F5F2EC">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="하차 파도 지도">
+<meta property="og:description" content="4호선 28개 역, 계단 앞이 붐비는 시간과 칸">
+<meta property="og:image" content="https://choihello.github.io/hacha-wave/og.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Paperlogy-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#17264A"/><path d="M8 30c4 0 5-8 9-8s5 12 9 12 5-18 9-18 4 8 6 8" fill="none" stroke="#E8542A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>하차 파도 지도</b></a>
+  <nav class="nav" aria-label="화면"><a class="on" href="./">지도</a><a href="replay.html">승강장 재생</a><a href="about.html">계산 방법</a></nav>
+</div></header>
+
+<main>
+  <section class="hero"><div class="wrap">
+    <p class="eyebrow"><span class="badge4">4</span>서울 지하철 4호선 · 진접~사당 28개 역</p>
+    <h1>붐비는 곳은 열차 안보다<br><em>내린 다음 계단 앞</em>이에요.</h1>
+    <p class="lede">열차가 서면 몇 개 문에서 수백 명이 한꺼번에 내려 같은 계단으로 몰려요. 4호선 새 전동차는 칸마다 무게를 재요. 그 값으로 어느 역, 몇 시, 몇 번째 칸에서 사람이 얼마나 내리는지 계산했어요.</p>
+    <div class="facts">
+      <div><b class="num" id="fStops">22만</b>번의 정차</div>
+      <div><b class="num" id="fDays">61일</b>2026년 6~7월</div>
+      <div><b class="num" id="fTrains">22편성</b>무게를 재는 열차</div>
+    </div>
+  </div></section>
+
+  <div class="controls"><div class="wrap">
+    <div class="seg" id="segDay" role="group" aria-label="요일"><button data-v="wd" class="on">평일</button><button data-v="we">주말</button></div>
+    <div class="seg" id="segDir" role="group" aria-label="방향"><button data-v="하행" class="on">사당 방면</button><button data-v="상행">진접 방면</button></div>
+    <div class="timebox">
+      <button class="ib play" id="bPlay" aria-label="시간 흐르게 하기">▶</button>
+      <button class="ib" id="bPrev" aria-label="15분 앞으로">‹</button>
+      <div class="now num" id="nowLbl">08:00~08:15</div>
+      <button class="ib" id="bNext" aria-label="15분 뒤로">›</button>
+      <input type="range" id="slot" min="0" max="67" value="8" aria-label="시간대">
+    </div>
+  </div></div>
+
+  <section class="explore"><div class="wrap">
+    <div class="grid">
+      <div class="card line" id="line">
+        <div class="lhead"><div>역 <span id="dirHint"></span></div><div class="cn" id="carNums"></div><div>열차 한 대 하차</div></div>
+        <div id="rows"></div>
+        <div class="lfoot">
+          <span class="scale">칸마다 내리는 사람 0<i id="scaleBar"></i>100명+</span>
+          <span>칸 번호 1 = 맨 앞 칸</span>
+          <span>빗금 = 열차 5대 미만</span>
+        </div>
+      </div>
+      <aside class="card detail" id="detail" aria-live="polite"></aside>
+    </div>
+
+    <h2 class="sect-title">이 시간에 하차가 큰 역</h2>
+    <p class="sect-desc" id="twDesc"></p>
+    <div class="topwaves" id="topwaves"></div>
+  </div></section>
+</main>
+
+<footer class="foot"><div class="wrap">
+  <b>하차 파도 지도</b> · 사람 수는 열차 무게로 추정한 값이고, 현장에서 센 값이 아니에요. 무게를 재는 열차는 출퇴근 시간 운행의 33~44%예요.<br>
+  자료: 서울교통공사 「4호선 열차 칸별 혼잡도 정보」(공공데이터포털, 2026년 6~7월) · 빠른하차 정보. 서울교통공사가 운영하는 서비스가 아니에요.<br>
+  2026 지하철 혼잡도 및 안전시설 데이터 활용 서비스 발굴 공모전 최우수상 · 만든 사람 최광범 · <a href="about.html">계산 방법과 한계</a>
+</div></footer>
+<script type="module" src="js/explorer.js?v=1"></script>
+</body>
+</html>
