@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://hacha-wave.vercel.app/sitemap.xml

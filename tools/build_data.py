@@ -34,11 +34,12 @@ w['dir'] = np.where(w.ni > w.ci, '하행', '상행')
 gg = w.groupby('train'); P1, P3 = gg.shift(1), gg.shift(3)
 d1 = (w.ts - P1.ts).dt.total_seconds(); d3 = (w.ts - P3.ts).dt.total_seconds()
 w['L3'] = np.nansum(P3[C].values, 1) * 1.6
-w['k3'] = ((P1.nxt == w.cur) & d1.between(60, 420) & (P3['dir'] == w['dir']) & d3.between(180, 1260) & P3[C].notna().all(axis=1)).values
+arr = np.where(w.ci > P1.ci, '하행', '상행')            # 도착 방향(종착역은 떠나는 방향이 반대라 도착 기준으로 본다)
+w['k3'] = ((P1.nxt == w.cur) & d1.between(60, 420) & (P3['dir'] == arr) & d3.between(180, 1260) & P3[C].notna().all(axis=1)).values
 w['lead'] = d3
 w['up3'] = P3.cur
 e = e.merge(w[['train', 'ts', 'L3', 'k3', 'lead', 'up3']], on=['train', 'ts'], how='left')
-e['k3'] = e.k3.fillna(False).astype(bool) & ~e.turn
+e['k3'] = e.k3.fillna(False).astype(bool)
 print('정차', len(e), '3역 전 값이 붙은 정차', int(e.k3.sum()))
 
 # ---------- 1) 지도: 요일 구분 × 방향 × 역 × 15분대 ----------
@@ -96,7 +97,7 @@ for s in ORDER:
         junp = x[x.wd & (x.month == 6) & x.ts.dt.hour.isin(pk)]; julp = x[x.wd & (x.month == 7) & x.ts.dt.hour.isin(pk)]
         peak_mean = float(junp.off.mean()) if len(junp) else 0
         model = {'peak': pk, 'peak_mean': round(peak_mean), 'on': False}
-        if peak_mean >= MIN_PEAK and junp.pred.notna().sum() >= 100 and julp.pred.notna().sum() >= 100 and s not in term[d]:
+        if peak_mean >= MIN_PEAK and junp.pred.notna().sum() >= 100 and julp.pred.notna().sum() >= 100:
             thr_big = float(junp.off.quantile(.9))
             # 경보 기준: 6월 평일 피크의 큰 파도 가운데 90%를 잡는 가장 높은 값(6월만 보고 정한다)
             jb = np.sort(junp[junp.pred.notna() & (junp.off > thr_big)].pred.values)

@@ -44,7 +44,7 @@ const EV = R.ev.filter(e => e[0] === DAY.i && e[1] >= T0 - 60 && e[1] < T1).map(
     alert: ON && pred !== null && pred > MD.thr_alert, big: ON && total > MD.thr_big };
 });
 let speed = Number(P.get('speed') || 20), now = T0, playing = true;
-const first = EV[0]; if (first && first.ts - T0 > 600) now = first.ts - 240;
+const first = EV.find(e => e.ts >= T0); if (first) now = Math.max(T0, first.ts - 45);   // 빈 승강장을 오래 보여 주지 않게 첫 열차 직전부터
 
 // 승강장을 세 묶음으로: 앞쪽(1~3) · 가운데(4~7) · 뒤쪽(8~10)
 const FACS = R.facilities;
@@ -73,8 +73,8 @@ const lead = ON ? Math.round(MD.lead_med / 60) : null;
 $('upcTitle').innerHTML = ON ? `들어오는 열차 <small>세 역 앞 ${MD.up3} 출발 무게로 예상</small>` : '들어오는 열차';
 $('basis').innerHTML = ON
   ? `<b>7월 평일 ${pad2(MD.peak[0])}~${pad2(MD.peak[1] + 1)}시 열차 ${MD.n}대로 확인</b><br>${MD.thr_big}명 넘게 내린 큰 파도 ${MD.big}번 가운데 ${MD.tp}번을 미리 알렸어요. 알림 ${MD.alerts}번 가운데 ${MD.fp}번은 큰 파도가 아니었어요.<br>예상과 실제의 차이는 열차 한 대에 평균 ${MD.mae_pred}명이에요(늘 평균으로 찍으면 ${MD.mae_base}명).`
-  : `이 역·방향은 내리는 사람이 적어 큰 파도 알림을 만들지 않았어요.`;
-$('rnote').innerHTML = `${DAY.lbl} ${pad2(WIN)}~${pad2(WIN + 2)}시에 무게를 재는 열차가 ${EV.length}대 들어왔어요. 내린 사람 수는 정차 앞뒤로 줄어든 칸 무게를 사람 수로 바꾼 추정값이에요.${DAY.month === 6 ? ' 6월은 예상식을 맞출 때 쓴 달이라, 예상이 잘 맞는지는 7월 날짜로 보세요.' : ''}`;
+  : MD.peak_mean < 100 ? `이 역·방향은 내리는 사람이 적어 큰 파도 알림을 만들지 않았어요.` : `이 역·방향은 앞 구간 기록이 모자라 큰 파도 알림을 만들지 못했어요.`;
+$('rnote').innerHTML = `${DAY.lbl} ${pad2(WIN)}~${pad2(WIN + 2)}시에 무게를 재는 열차가 ${EV.length}대 들어왔어요. 내린 사람 수는 정차 앞뒤로 줄어든 칸 무게를 사람 수로 바꾼 추정값이에요.${MAP.terminus[R.dir].includes(R.station) ? ' 종착역이라 타고 있던 사람이 모두 내려요.' : ''}${DAY.wd ? '' : ' 알림 기준은 평일 기록으로 정한 값이에요.'}${DAY.month === 6 ? ' 6월은 예상식을 맞출 때 쓴 달이라, 예상이 잘 맞는지는 7월 날짜로 보세요.' : ''}`;
 
 const tlEl = $('tl'), tx = t => (t - T0) / (T1 - T0) * 100;
 $('tlTicks').innerHTML = EV.filter(e => e.ts >= T0).map(e => `<div class="tick ${e.big ? 'big' : ''}" style="left:${tx(e.ts)}%"></div>`).join('') +
@@ -271,7 +271,8 @@ function frame(t, smooth = true) {
   // 타는 사람 안내(같은 15분대 평균)
   const st = statAt(t), tot = st.reduce((s, v) => s + v, 0) || 1, sh = st.map(v => v / tot * 100);
   const gsh = G.map(g => gsum(sh, g)), hot = gsh.indexOf(Math.max(...gsh));
-  const alt = G.map((g, i) => ({ g, i })).filter(o => o.i !== hot && o.g.walk).sort((x, y) => gsh[x.i] / x.g.cars.length - gsh[y.i] / y.g.cars.length)[0];
+  const per = i => gsh[i] / G[i].cars.length;
+  const alt = G.map((g, i) => ({ g, i })).filter(o => o.i !== hot && o.g.walk && per(o.i) < per(hot) * .75).sort((x, y) => per(x.i) - per(y.i))[0];
   [...$('strip').children].forEach((el, i) => { el.style.background = sh[i] >= 12 ? '#E8542A' : sh[i] >= 8 ? '#F5B9A3' : '#DCE2EA'; });
   const nxt = EV.find(e => e.ts > t);
   $('nextTrain').textContent = nxt ? `${hm(nxt.ts)} 도착` : '--:--';

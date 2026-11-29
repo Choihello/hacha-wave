@@ -39,6 +39,7 @@ const order = () => state.dir === '하행' ? ST.map((_, i) => i) : ST.map((_, i)
 const idxOf = sid => ST.findIndex(s => s.id === sid);
 const toward = i => state.dir === '하행' ? (ST[i + 1]?.name ?? '남태령') : (ST[i - 1]?.name ?? null);
 const isTerm = i => D.terminus[state.dir].includes(ST[i].name);
+const isOrigin = i => i === (state.dir === '하행' ? 0 : NS - 1);   // 그 방향 열차가 출발하는 역
 
 // ---------- 노선 표 ----------
 let rowEls = [];
@@ -59,14 +60,14 @@ function paintRows() {
   mx = Math.max(mx, 200);
   for (let i = 0; i < NS; i++) {
     const el = rowEls[i], n = m.n[i][sl], cells = el.children[1], tot = el.children[2];
-    const low = n < MINN; cells.classList.toggle('low', low);
+    const org = isOrigin(i), low = n < MINN; cells.classList.toggle('low', low && !org);
     const c = m.cars[i][sl];
     for (let k = 0; k < 10; k++) cells.children[k].style.background = low ? '' : heat(c[k]);
     const t = m.tot[i][sl];
-    tot.firstChild.textContent = low ? '–' : t; tot.lastChild.style.width = low ? '0' : Math.round(t / mx * 62) + 'px';
+    tot.firstChild.textContent = org ? '출발' : low ? '–' : t; tot.lastChild.style.width = low ? '0' : Math.round(t / mx * 62) + 'px';
     tot.classList.toggle('big', !low && t >= 150);
     el.classList.toggle('sel', ST[i].id === state.sid);
-    el.setAttribute('aria-label', `${ST[i].name} ${low ? '자료 적음' : `열차 한 대에 ${t}명 하차`}`);
+    el.setAttribute('aria-label', `${ST[i].name} ${org ? '출발역' : low ? '자료 적음' : `열차 한 대에 ${t}명 하차`}`);
   }
 }
 
@@ -84,7 +85,10 @@ function renderDetail() {
   const fac = D.fac[s.id]?.[state.dir]?.fac;
   const tags = [...s.transfer.map(t => `<span class="tag t">${t}${/^\d$/.test(t) ? '호선' : '선'} 환승</span>`), isTerm(i) ? '<span class="tag o">종착 · 모두 내려요</span>' : ''].join('');
   let h = `<h2>${s.name}</h2><div class="sub">${DIRNAME[state.dir]}${tw ? ` · 다음 역 ${tw}` : ''} · ${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)}</div>${tags ? `<div class="tags">${tags}</div>` : ''}`;
-  if (n < MINN) {
+  if (isOrigin(i)) {
+    h += `<div class="say calm">${DIRNAME[state.dir]} 열차가 <b>출발하는 역</b>이에요. 여기서 내리는 사람은 없어요. 방향을 바꾸면 이 역에 도착하는 열차를 볼 수 있어요.</div>`;
+    el.innerHTML = h; return;
+  } else if (n < MINN) {
     h += `<div class="say calm">이 시간에는 무게를 재는 열차가 <b>${n}대</b>밖에 서지 않았어요. 다른 시간대를 골라 보세요.</div>`;
   } else {
     const c = m.cars[i][sl], tot = m.tot[i][sl], sum = c.reduce((a, b) => a + b, 0) || 1, mxc = Math.max(...c, 1);
