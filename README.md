@@ -12,6 +12,7 @@
 |---|---|---|
 | 지도 | `docs/index.html` · `js/explorer.js` | 평일·주말, 방향, 15분 단위 시간을 골라 역별·칸별 하차를 봐요. 역을 누르면 칸별 그래프와 계단 위치, 하루 흐름이 나와요 |
 | 승강장 재생 | `docs/replay.html` · `js/replay.js` | 공개 데이터에 남은 하루를 3D 승강장에서 다시 틀어요. 세 역 앞 무게로 낸 예상과 큰 파도 알림도 같이 나와요 |
+| 에스컬레이터 | `docs/ledger.html` · `js/ledger.js` | 승강장 에스컬레이터 17대를 문 앞 하차가 많은 순서로 적은 부하 장부. 폭으로 나눈 부하 지수와 하루 흐름 |
 | 계산 방법 | `docs/about.html` | 계산 단계, 역별 알림 성능표, 한계, 자료 출처 |
 
 정적 사이트라 서버가 없어요. `docs/`가 그대로 GitHub Pages에 올라가요.
@@ -22,6 +23,7 @@
 
 ```bash
 make data    # docs/data/map.json · alerts.json · replay/*.json
+make ledger  # docs/data/escalators.json (공공데이터포털 설치현황 CSV는 tools/src에 있어요)
 make fonts   # 문구나 역 이름을 고쳤으면 글꼴도 다시 줄여요
 make serve   # http://127.0.0.1:5231
 ```
