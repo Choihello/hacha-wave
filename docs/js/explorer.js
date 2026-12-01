@@ -6,6 +6,7 @@ const DIRNAME = { 하행: '사당 방면', 상행: '진접 방면' };
 const MINN = 5;
 const state = { day: 'wd', dir: '하행', slot: 8, sid: 's16', playing: false, live: false };
 const LIVE = { trains: [], at: null, ok: false, reason: '', timer: null };
+const LIFTS = { ok: false, list: [] };   // 지금 멈춘 승강기(/api/lifts)
 
 // 주소에 상태를 담아 둔다: #wd/하행/0800/s16
 function readHash() {
@@ -101,8 +102,10 @@ function renderDetail() {
     h += `<div class="carchart">${c.map((v, k) => `<div class="c ${tot >= 40 && hot(k) ? 'hot' : ''}"><div class="v num">${Math.round(v) || ''}</div><div class="b" style="height:${Math.round(v / mxc * 100)}%"></div></div>`).join('')}</div>`;
     h += `<div class="carn">${c.map((_, k) => `<span>${k + 1}</span>`).join('')}</div>`;
     if (fac) {
-      h += `<div class="facrow">${c.map((_, k) => `<div>${fac.filter(f => f.car === k + 1).map(f => `<i class="fi ${FN[f.type][0]}" title="${f.car}-${f.door} ${f.type}"></i>`).join('')}</div>`).join('')}</div>`;
-      h += `<div class="legend"><span><i class="fi st"></i> 계단</span><span><i class="fi es"></i> 에스컬레이터</span><span><i class="fi el"></i> 엘리베이터</span><span>그 칸 문 앞에 있어요</span></div>`;
+      const offLeft = {};   // 같은 문 앞에 여러 대가 있으면 멈춘 대수만큼만 흐리게
+      const isOff = f => { const k = `${f.type}${f.car}-${f.door}`; if (!(k in offLeft)) offLeft[k] = stoppedAt(i, f); if (offLeft[k] > 0) { offLeft[k]--; return true; } return false; };
+      h += `<div class="facrow">${c.map((_, k) => `<div>${fac.filter(f => f.car === k + 1).map(f => { const off = isOff(f); return `<i class="fi ${FN[f.type][0]} ${off ? 'off' : ''}" title="${f.car}-${f.door} ${f.type}${off ? ' · 보수 중' : ''}"></i>`; }).join('')}</div>`).join('')}</div>`;
+      h += `<div class="legend"><span><i class="fi st"></i> 계단</span><span><i class="fi es"></i> 에스컬레이터</span><span><i class="fi el"></i> 엘리베이터</span><span>그 칸 문 앞에 있어요</span>${fac.some(f => stoppedAt(i, f) > 0) ? '<span>흐린 것은 보수 중</span>' : ''}</div>`;
     }
     if (tot >= 40) {
       const hotFac = fac ? fac.filter(f => f.car >= b0 + 1 && f.car <= b0 + 3 && f.type !== '엘리베이터') : [];
@@ -110,7 +113,7 @@ function renderDetail() {
       if (skew && hotFac.length) say += ` 그 앞 ${facText(hotFac)}이 가장 붐벼요.`;
       if (fac) {
         // 덜 붐비는 계단: 같은 승강장에서 하차가 가장 적게 지나가는 계단·에스컬레이터
-        const others = fac.filter(f => f.type !== '엘리베이터' && !(f.car >= b0 + 1 && f.car <= b0 + 3));
+        const others = fac.filter(f => f.type !== '엘리베이터' && !(f.car >= b0 + 1 && f.car <= b0 + 3) && !(f.type === '에스컬레이터' && stoppedAt(i, f) > 0));
         if (others.length && skew) {
           const load = f => (c[f.car - 2] ?? 0) * .5 + c[f.car - 1] + (c[f.car] ?? 0) * .5;
           const calm = others.reduce((a, b) => load(b) < load(a) ? b : a);
@@ -122,6 +125,7 @@ function renderDetail() {
     } else h += `<div class="say calm">이 시간에는 내리는 사람이 적어요. 열차 한 대에 <b>${tot}명</b>쯤이에요.</div>`;
     if (!isTerm(i) && m.on[i][sl] > Math.max(20, tot * .5)) h += `<p class="note">이 시간 이 역은 타는 사람이 더 많아요(한 대에 약 ${m.on[i][sl]}명). 타고 내리는 사람이 섞이면 내린 사람을 실제보다 적게 잡아요.</p>`;
   }
+  h += liftBox(i);
   // 하루 흐름
   const T = m.tot[i], P = m.p90[i], N = m.n[i], ymx = Math.max(60, ...P.map((v, k) => N[k] >= MINN ? v : 0));
   const X = k => (k + .5) / NSLOT * 400, Y = v => 80 - v / ymx * 72;
@@ -148,6 +152,30 @@ function renderTop() {
   $('topwaves').innerHTML = list.slice(0, 5).map((o, r) => { const [b0] = best3(o.c); return `<button class="card tw" data-i="${o.i}" data-d="${o.d}"><div class="r">${r + 1} · ${DIRNAME[o.d]}</div><div class="s">${ST[o.i].name}</div><div class="v num">${o.v}<small>명 · ${b0 + 1}~${b0 + 3}번째 칸</small></div></button>`; }).join('');
   document.querySelectorAll('.tw').forEach(b => b.onclick = () => { stop(); const ch = state.dir !== b.dataset.d; state.dir = b.dataset.d; state.sid = ST[+b.dataset.i].id; if (ch) { syncSeg(); buildRows(); } render(); $('line').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
+
+// ---------- 지금 멈춘 승강기 ----------
+const LT = { ES: '에스컬레이터', EV: '엘리베이터', WL: '휠체어 리프트', MW: '무빙워크' };
+const flr = f => f === null ? '' : f < 0 ? (f === -1.5 ? '지하 중층' : `지하 ${-f}층`) : `${f}층`;
+// 이 방향 열차에서 내린 사람이 쓰는 것 가운데 멈춘 대수: 승강장에서 나가는 에스컬레이터와 엘리베이터만 센다
+function stoppedAt(i, f) {
+  if (!LIFTS.ok || f.type === '계단') return 0;
+  const t = f.type === '에스컬레이터' ? 'ES' : 'EV';
+  return LIFTS.list.filter(o => o.si === i && o.type === t && !o.ok && (t === 'EV' || o.leave) && o.doors.some(d => d.dir === state.dir && d.car === f.car && d.door === f.door)).length;
+}
+function liftBox(i) {
+  if (!LIFTS.ok) return '';
+  const all = LIFTS.list.filter(o => o.si === i); if (!all.length) return '';
+  const off = all.filter(o => !o.ok);
+  if (!off.length) return `<p class="note liftok">지금 이 역 승강기 ${all.length}대는 모두 움직여요.</p>`;
+  const line = o => {
+    const d = o.doors.find(x => x.dir === state.dir) || o.doors[0];
+    const where = d ? `${d.dir === state.dir ? '' : DIRNAME[d.dir] + ' '}${d.car}-${d.door} 문 앞` : o.pos.replace(/\s*측$/, '');
+    const way = o.type === 'ES' && o.leave !== null ? (o.leave ? ' · 승강장에서 나가는 쪽' : ' · 승강장으로 들어오는 쪽') : '';
+    return `<li><b>${LT[o.type] || o.type}</b> ${where}<span>${flr(o.sec[0])} → ${flr(o.sec[1])}${way}</span></li>`;
+  };
+  return `<div class="liftbox"><div class="k">지금 보수 중인 승강기 ${off.length}대</div><ul>${off.map(line).join('')}</ul></div>`;
+}
+fetch('api/lifts').then(r => r.json()).then(d => { if (d.ok) { LIFTS.ok = true; LIFTS.list = d.list; renderDetail(); } }).catch(() => {});
 
 // ---------- 지금 보기: 실시간 열차 위치(/api/trains) + 이 시간대 평균 ----------
 const trainsAt = i => LIVE.trains.filter(t => t.dir === state.dir && t.si === i && reaches(t, i));

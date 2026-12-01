@@ -32,13 +32,15 @@ $('fN').textContent = E.list.length + '대'; $('fAll').textContent = E.total_lin
 $('fOld').textContent = E.list.filter(e => e.age >= 20).length + '대';
 $('fTop').textContent = Math.max(...rows.map(r => r.top.big)) + '명';
 $('basis').textContent = `에스컬레이터 설치현황 ${E.basis} 기준 · 설치 연도는 한국승강기안전공단 설치정보의 가장 최근 설치일 · 하차는 2026년 6~7월 평일, 무게를 재는 열차 평균`;
+const LIFTS = { ok: false, list: [] };
+const stopped = r => LIFTS.ok && LIFTS.list.some(o => o.si === r.si && o.type === 'ES' && o.leave && !o.ok && o.doors.some(d => r.serves.some(v => v.dir === d.dir && v.car === d.car && v.door === d.door)));
 const bmax = Math.max(...rows.map(r => r.top.big));
-$('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레이터</div><div>문 앞 · 가장 붐비는 시간</div><div>열차 한 대</div><div>많은 날</div><div>부하 지수</div><div>설치</div><div>하루 흐름 <small>06시 → 23시</small></div></div>` + rows.map((r, i) => {
+const draw = () => $('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레이터</div><div>문 앞 · 가장 붐비는 시간</div><div>열차 한 대</div><div>많은 날</div><div>부하 지수</div><div>설치</div><div>하루 흐름 <small>06시 → 23시</small></div></div>` + rows.map((r, i) => {
   const d = r.top, other = r.dirs.slice(1);
   const link = (x) => `./#wd/${x.dir}/${hhmm(x.slot).replace(':', '')}/${r.sid}`;
   return `<div class="lg-row ${r.idx >= 1 ? 'hot' : ''}">
     <div class="rk num">${i + 1}</div>
-    <div class="nm"><b>${r.station}</b> ${r.nos.join('·')}호기<span>${r.up ? '올라감' : '내려감'} · ${r.width}형${r.nos.length > 1 ? ` ${r.nos.length}대 나란히` : ''}${r.island ? ' · 섬식' : ''}</span></div>
+    <div class="nm"><b>${r.station}</b> ${r.nos.join('·')}호기${stopped(r) ? '<em class="fix">보수 중</em>' : ''}<span>${r.up ? '올라감' : '내려감'} · ${r.width}형${r.nos.length > 1 ? ` ${r.nos.length}대 나란히` : ''}${r.island ? ' · 섬식' : ''}</span></div>
     <div class="at"><a href="${link(d)}">${d.tw} 방면 <b>${d.car}-${d.door}</b></a> <span class="num">${hhmm(d.slot)}</span>${other.map(o => `<span class="sub">${o.tw} 방면 ${o.car}-${o.door} · <span class="num">${hhmm(o.slot)}</span> 평균 ${o.mean}명 · 많은 날 ${o.big}명</span>`).join('')}</div>
     <div class="v num"><i class="lb">평균</i>${d.mean}명</div>
     <div class="v big num"><i class="lb">많은 날</i><i class="bar" style="width:${Math.round(d.big / bmax * 54)}px"></i>${d.big}명</div>
@@ -47,3 +49,5 @@ $('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레
     <div class="strip2" title="15분마다 문 앞 하차">${r.prof.map(v => `<i style="background:${heat(v)}"></i>`).join('')}</div>
   </div>`;
 }).join('');
+draw();
+fetch('api/lifts').then(r => r.json()).then(d => { if (!d.ok) return; LIFTS.ok = true; LIFTS.list = d.list; draw(); const n = rows.filter(stopped).length; $('liftNote').textContent = n ? `지금 장부의 에스컬레이터 가운데 ${n}대가 보수 중이에요.` : '지금 장부의 에스컬레이터는 모두 움직여요.'; }).catch(() => {});
