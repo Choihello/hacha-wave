@@ -218,3 +218,20 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
   .lg-row .yr { grid-area: yr; font-size: 13px; } .lg-row .yr span { display: inline; margin-left: 6px; }
   .strip2 { grid-area: st; margin-top: 6px; height: 14px; }
 }
+
+/* 지금 보기 */
+.livebtn { display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer; font-size: 14.5px; font-weight: 700; color: var(--navy); background: #fff; border-radius: 999px; padding: 8px 15px 8px 12px; box-shadow: var(--shadow); white-space: nowrap; }
+.livebtn i { width: 9px; height: 9px; border-radius: 50%; background: #B9C3CF; display: block; }
+.livebtn.on { background: var(--orange); color: #fff; }
+.livebtn.on i { background: #fff; animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.livemsg { flex: 1 0 100%; font-size: 13.5px; color: var(--grey); margin-top: -2px; }
+.livemsg b { color: var(--navy); font-weight: 700; }
+.row .nm em { font-style: normal; display: none; }
+.row .nm.train::after { width: 13px; height: 13px; margin-top: -6.5px; left: -2px; background: var(--orange); box-shadow: 0 0 0 3px rgba(232,84,42,.25); animation: blink 1.6s ease-in-out infinite; }
+.row .nm.train em { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--orange); border-radius: 999px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; }
+.livebox { margin-top: 14px; border-radius: 16px; padding: 14px 16px; background: #fff; box-shadow: inset 0 0 0 2px var(--orange); font-size: 15px; line-height: 1.55; }
+.livebox .k { font-size: 12.5px; font-weight: 700; color: var(--orange); margin-bottom: 3px; }
+.livebox b { color: var(--navy); font-weight: 800; }
+.livebox small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+@media (max-width: 640px) { .row .nm.train em { display: none; } .livebtn { padding: 7px 12px 7px 10px; font-size: 13.5px; } }

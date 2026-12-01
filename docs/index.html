@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Paperlogy-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -38,6 +38,7 @@
   </div></section>
 
   <div class="controls"><div class="wrap">
+    <button class="livebtn" id="bLive" aria-pressed="false"><i></i>지금</button>
     <div class="seg" id="segDay" role="group" aria-label="요일"><button data-v="wd" class="on">평일</button><button data-v="we">주말</button></div>
     <div class="seg" id="segDir" role="group" aria-label="방향"><button data-v="하행" class="on">사당 방면</button><button data-v="상행">진접 방면</button></div>
     <div class="timebox">
@@ -47,6 +48,7 @@
       <button class="ib" id="bNext" aria-label="15분 뒤로">›</button>
       <input type="range" id="slot" min="0" max="67" value="8" aria-label="시간대">
     </div>
+    <p class="livemsg" id="liveMsg" hidden></p>
   </div></div>
 
   <section class="explore"><div class="wrap">
@@ -74,6 +76,6 @@
   자료: 서울교통공사 「4호선 열차 칸별 혼잡도 정보」(공공데이터포털, 2026년 6~7월) · 빠른하차 정보. 서울교통공사가 운영하는 서비스가 아니에요.<br>
   2026 지하철 혼잡도 및 안전시설 데이터 활용 서비스 발굴 공모전 최우수상 · 만든 사람 최광범 · <a href="about.html">계산 방법과 한계</a>
 </div></footer>
-<script type="module" src="js/explorer.js?v=4"></script>
+<script type="module" src="js/explorer.js?v=5"></script>
 </body>
 </html>
