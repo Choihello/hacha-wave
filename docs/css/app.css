@@ -187,7 +187,7 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 
 /* 에스컬레이터 장부 */
 .ledger { margin-top: 26px; padding: 10px 16px; }
-.lg-head, .lg-row { display: grid; grid-template-columns: 40px 190px minmax(190px, 1.2fr) 84px 130px 70px minmax(150px, 1fr); gap: 12px; align-items: center; }
+.lg-head, .lg-row { display: grid; grid-template-columns: 40px 180px minmax(180px, 1.2fr) 80px 124px 64px 78px minmax(130px, 1fr); gap: 12px; align-items: center; }
 .lg-head { font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 8px 6px 10px; border-bottom: 1px solid var(--line); }
 .lg-head small { font-weight: 500; }
 .lg-row { padding: 12px 6px; border-bottom: 1px solid #F0EDE6; font-size: 14.5px; }
@@ -204,12 +204,17 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .lg-row.hot .v.big, .lg-row.hot .v.idx { color: var(--orange); }
 .lg-row .bar { display: inline-block; height: 8px; border-radius: 4px; background: currentColor; margin-right: 6px; vertical-align: middle; min-width: 2px; }
 .lg-row .lb { display: none; font-style: normal; font-size: 11.5px; color: var(--muted); font-weight: 500; margin-right: 5px; }
+.lg-row .yr { font-weight: 700; color: var(--navy); font-size: 14.5px; }
+.lg-row .yr span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.lg-row .yr.old, .lg-row .yr.old span { color: var(--orange); }
+.lg-row .yr.old span { font-weight: 700; }
 .strip2 { display: grid; grid-template-columns: repeat(68, 1fr); gap: 0; height: 20px; border-radius: 5px; overflow: hidden; }
 .strip2 i { display: block; }
 @media (max-width: 1040px) {
   .lg-head { display: none; }
-  .lg-row { grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: 'rk nm big' 'rk at idx' 'rk st st'; gap: 4px 10px; align-items: start; }
+  .lg-row { grid-template-columns: 30px minmax(0, 1fr) auto; grid-template-areas: 'rk nm big' 'rk at idx' 'rk yr yr' 'rk st st'; gap: 4px 10px; align-items: start; }
   .lg-row .rk { grid-area: rk; } .lg-row .nm { grid-area: nm; } .lg-row .at { grid-area: at; } .lg-row .v.big { grid-area: big; text-align: right; } .lg-row .v.idx { grid-area: idx; text-align: right; }
   .lg-row .v:not(.big):not(.idx) { display: none; } .lg-row .bar { display: none; } .lg-row .lb { display: inline; }
+  .lg-row .yr { grid-area: yr; font-size: 13px; } .lg-row .yr span { display: inline; margin-left: 6px; }
   .strip2 { grid-area: st; margin-top: 6px; height: 14px; }
 }

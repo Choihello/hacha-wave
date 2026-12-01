@@ -131,7 +131,7 @@ function renderDetail() {
     h += `<div class="alertbox"><div class="k">큰 파도 미리 알기 · 평일 ${String(A.peak[0]).padStart(2, '0')}~${String(A.peak[1] + 1).padStart(2, '0')}시</div>세 역 앞 ${A.up3}을 떠날 때의 무게로 도착 약 ${lead}분 전에 하차를 예상해요. 7월에는 ${A.thr_big}명 넘게 내린 큰 파도 <b>${A.big}번 가운데 ${A.tp}번</b>을 미리 알렸고, 알림 ${A.alerts}번 가운데 ${A.fp}번은 큰 파도가 아니었어요.</div>`;
   }
   if (D.replay[key]) h += `<a class="btn orange" href="replay.html?st=${s.id}&dir=${encodeURIComponent(state.dir)}">승강장에서 재생해 보기 →</a>`;
-  else if (!fac) h += `<p class="note">이 역은 문과 계단을 잇는 자료를 아직 넣지 못했어요. 칸별 하차만 보여요.</p>`;
+  else if (!fac) h += `<p class="note">이 역은 서울교통공사 구간 밖이라 문과 계단을 잇는 자료가 없어요. 칸별 하차만 보여요.</p>`;
   el.innerHTML = h;
   $('spark').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); setSlot(Math.floor((ev.clientX - r.left) / r.width * NSLOT)); };
 }

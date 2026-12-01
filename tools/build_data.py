@@ -59,7 +59,18 @@ term = {}
 for d in DIRS:
     t = e[e.dir == d].groupby('cur').turn.mean()
     term[d] = [s for s in ORDER if t.get(s, 0) > 0.5]
-fast = json.load(open(os.path.join(HERE, 'fastexit_8stations.json'), encoding='utf-8'))
+# 문-계단 위치: 서울교통공사 빠른하차정보 API(tools/fetch_fastexit.py로 받은 4호선 전체). 역 이름은 혼잡도 자료 쪽에 맞춘다
+RENAME = {'불암산': '당고개'}
+fast = {}
+for r in json.load(open(os.path.join(HERE, 'src', 'fastexit_line4.json'), encoding='utf-8')):
+    st = RENAME.get(r['stnNm'], r['stnNm'])
+    if st not in SID or not r['qckgffVhclDoorNo'][0].isdigit(): continue
+    car, door = map(int, r['qckgffVhclDoorNo'].split('-'))
+    o = fast.setdefault(st, {}).setdefault(r['upbdnbSe'], {'toward': RENAME.get(r['drtnInfo'], r['drtnInfo']), 'fac': []})
+    o['fac'].append([r['plfmCmgFac'], car, door])
+ORDF = {'엘리베이터': 0, '에스컬레이터': 1, '계단': 2}
+for v in fast.values():
+    for o in v.values(): o['fac'].sort(key=lambda f: (ORDF.get(f[0], 3), f[1], f[2]))
 fac = {}
 for s, v in fast.items():
     fac[SID[s]] = {}

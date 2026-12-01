@@ -11,7 +11,7 @@ function heat(v) { v = Math.max(0, Math.min(170, v)); for (let i = 1; i < STOPS.
 // 같은 문 앞에 나란히 놓인 것은 한 줄로 묶고, 나를 수 있는 사람 수는 대수만큼 곱한다
 const grouped = [];
 for (const e of E.list) {
-  const k = e.sid + '|' + e.width + '|' + e.up + '|' + e.serves.map(s => `${s.dir}${s.car}-${s.door}`).join();
+  const k = e.sid + '|' + e.width + '|' + e.up + '|' + e.year + '|' + e.serves.map(s => `${s.dir}${s.car}-${s.door}`).join();
   const g = grouped.find(x => x.k === k);
   if (g) g.nos.push(e.no); else grouped.push({ ...e, k, nos: [e.no] });
 }
@@ -29,10 +29,11 @@ const rows = grouped.map(e => {
 }).sort((a, b) => b.idx - a.idx || b.top.big - a.top.big);
 
 $('fN').textContent = E.list.length + '대'; $('fAll').textContent = E.total_line4 + '대';
+$('fOld').textContent = E.list.filter(e => e.age >= 20).length + '대';
 $('fTop').textContent = Math.max(...rows.map(r => r.top.big)) + '명';
-$('basis').textContent = `에스컬레이터 설치현황 ${E.basis} 기준 · 하차는 2026년 6~7월 평일, 무게를 재는 열차 평균`;
+$('basis').textContent = `에스컬레이터 설치현황 ${E.basis} 기준 · 설치 연도는 한국승강기안전공단 설치정보의 가장 최근 설치일 · 하차는 2026년 6~7월 평일, 무게를 재는 열차 평균`;
 const bmax = Math.max(...rows.map(r => r.top.big));
-$('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레이터</div><div>문 앞 · 가장 붐비는 시간</div><div>열차 한 대</div><div>많은 날</div><div>부하 지수</div><div>하루 흐름 <small>06시 → 23시</small></div></div>` + rows.map((r, i) => {
+$('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레이터</div><div>문 앞 · 가장 붐비는 시간</div><div>열차 한 대</div><div>많은 날</div><div>부하 지수</div><div>설치</div><div>하루 흐름 <small>06시 → 23시</small></div></div>` + rows.map((r, i) => {
   const d = r.top, other = r.dirs.slice(1);
   const link = (x) => `./#wd/${x.dir}/${hhmm(x.slot).replace(':', '')}/${r.sid}`;
   return `<div class="lg-row ${r.idx >= 1 ? 'hot' : ''}">
@@ -42,6 +43,7 @@ $('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레
     <div class="v num"><i class="lb">평균</i>${d.mean}명</div>
     <div class="v big num"><i class="lb">많은 날</i><i class="bar" style="width:${Math.round(d.big / bmax * 54)}px"></i>${d.big}명</div>
     <div class="v idx num"><i class="lb">지수</i>${r.idx.toFixed(1)}</div>
+    <div class="yr num ${r.age >= 20 ? 'old' : ''}">${r.year ?? '–'}년<span>${r.age}년 됨</span></div>
     <div class="strip2" title="15분마다 문 앞 하차">${r.prof.map(v => `<i style="background:${heat(v)}"></i>`).join('')}</div>
   </div>`;
 }).join('');
