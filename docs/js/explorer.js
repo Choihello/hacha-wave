@@ -4,6 +4,8 @@ const [D, ALERTS] = await Promise.all([fetch('data/map.json').then(r => r.json()
 const ST = D.stations, NS = ST.length, S0 = D.slot0, NSLOT = D.slots;
 const DIRNAME = { 하행: '사당 방면', 상행: '진접 방면' };
 const MINN = 5;
+// 받침에 따라 조사 고르기: J('혜화', '을', '를') → 혜화를
+const J = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
 const state = { day: 'wd', dir: '하행', slot: 8, sid: 's16', playing: false, live: false };
 const LIVE = { trains: [], at: null, ok: false, reason: '', timer: null };
 const LIFTS = { ok: false, list: [] };   // 지금 멈춘 승강기(/api/lifts)
@@ -80,7 +82,8 @@ const FN = { 계단: ['st', '계단'], 에스컬레이터: ['es', '에스컬레�
 function best3(c) { let b = 0, bs = -1; for (let a = 0; a <= 7; a++) { const s = c[a] + c[a + 1] + c[a + 2]; if (s > bs) { bs = s; b = a; } } return [b, bs]; }
 function facText(list) {
   const by = {}; for (const f of list) (by[f.type] ??= []).push(`${f.car}-${f.door}`);
-  return Object.entries(by).map(([t, a]) => `${a.join('·')} ${t}`).join('와 ');
+  const parts = Object.entries(by).map(([t, a]) => `${a.join('·')} ${t}`);
+  return parts.map((p, k) => k < parts.length - 1 ? J(p, '과', '와') : p).join(' ');
 }
 function renderDetail() {
   const i = idxOf(state.sid), s = ST[i], m = M(), sl = state.slot, n = m.n[i][sl];
@@ -90,10 +93,10 @@ function renderDetail() {
   let h = `<h2>${s.name}</h2><div class="sub">${DIRNAME[state.dir]}${tw ? ` · 다음 역 ${tw}` : ''} · ${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)}</div>${tags ? `<div class="tags">${tags}</div>` : ''}`;
   h += liveBox(i);
   if (isOrigin(i)) {
-    h += `<div class="say calm">${DIRNAME[state.dir]} 열차가 <b>출발하는 역</b>이에요. 여기서 내리는 사람은 없어요. 방향을 바꾸면 이 역에 도착하는 열차를 볼 수 있어요.</div>`;
+    h += `<div class="say calm">${DIRNAME[state.dir]} 열차가 <b>출발하는 역</b>이에요. ${DIRNAME[state.dir === '하행' ? '상행' : '하행']}으로 바꾸면 이 역에 도착하는 열차가 나와요.</div>`;
     el.innerHTML = h; return;
   } else if (n < MINN) {
-    h += `<div class="say calm">이 시간에는 무게를 재는 열차가 <b>${n}대</b>밖에 서지 않았어요. 다른 시간대를 골라 보세요.</div>`;
+    h += `<div class="say calm">이 시간에는 무게를 재는 열차가 <b>${n}대</b>만 섰어요. 다른 시간대를 골라 보세요.</div>`;
   } else {
     const c = m.cars[i][sl], tot = m.tot[i][sl], sum = c.reduce((a, b) => a + b, 0) || 1, mxc = Math.max(...c, 1);
     const [b0, bs] = best3(c), share = Math.round(bs / sum * 100), skew = share >= 40, hot = k => skew && k >= b0 && k <= b0 + 2;
@@ -110,7 +113,7 @@ function renderDetail() {
     if (tot >= 40) {
       const hotFac = fac ? fac.filter(f => f.car >= b0 + 1 && f.car <= b0 + 3 && f.type !== '엘리베이터') : [];
       let say = skew ? `내리는 사람의 <b>${share}%</b>가 <b>${b0 + 1}~${b0 + 3}번째 칸</b>에서 나와요.` : `칸마다 비슷하게 내려요. 가장 많은 ${b0 + 1}~${b0 + 3}번째 칸이 <b>${share}%</b>예요.`;
-      if (skew && hotFac.length) say += ` 그 앞 ${facText(hotFac)}이 가장 붐벼요.`;
+      if (skew && hotFac.length) say += ` 그 앞 ${J(facText(hotFac), '이', '가')} 가장 붐벼요.`;
       if (fac) {
         // 덜 붐비는 계단: 같은 승강장에서 하차가 가장 적게 지나가는 계단·에스컬레이터
         const others = fac.filter(f => f.type !== '엘리베이터' && !(f.car >= b0 + 1 && f.car <= b0 + 3) && !(f.type === '에스컬레이터' && stoppedAt(i, f) > 0));
@@ -135,10 +138,10 @@ function renderDetail() {
   <div class="sparkx"><span>06시</span><span>10시</span><span>14시</span><span>18시</span><span>23시</span></div>`;
   if (A && state.day === 'wd') {
     const lead = Math.round(A.lead_med / 60);
-    h += `<div class="alertbox"><div class="k">큰 파도 미리 알기 · 평일 ${String(A.peak[0]).padStart(2, '0')}~${String(A.peak[1] + 1).padStart(2, '0')}시</div>세 역 앞 ${A.up3}을 떠날 때의 무게로 도착 약 ${lead}분 전에 하차를 예상해요. 7월에는 ${A.thr_big}명 넘게 내린 큰 파도 <b>${A.big}번 가운데 ${A.tp}번</b>을 미리 알렸고, 알림 ${A.alerts}번 가운데 ${A.fp}번은 큰 파도가 아니었어요.</div>`;
+    h += `<div class="alertbox"><div class="k">큰 파도 미리 알기 · 평일 ${String(A.peak[0]).padStart(2, '0')}~${String(A.peak[1] + 1).padStart(2, '0')}시</div>열차가 세 역 앞 ${J(A.up3, '을', '를')} 떠날 때 무게를 보면 약 ${lead}분 뒤 몇 명이 내릴지 알 수 있어요. 7월에는 ${A.thr_big}명 넘게 내린 큰 파도 <b>${A.big}번 가운데 ${A.tp}번</b>을 미리 알렸어요. 알림 ${A.alerts}번 가운데 ${A.fp}번은 빗나갔어요.</div>`;
   }
   if (D.replay[key]) h += `<a class="btn orange" href="replay.html?st=${s.id}&dir=${encodeURIComponent(state.dir)}">승강장에서 재생해 보기 →</a>`;
-  else if (!fac) h += `<p class="note">이 역은 서울교통공사 구간 밖이라 문과 계단을 잇는 자료가 없어요. 칸별 하차만 보여요.</p>`;
+  else if (!fac) h += `<p class="note">서울교통공사 구간 밖 역이라 계단 위치 자료가 없어요.</p>`;
   el.innerHTML = h;
   $('spark').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); setSlot(Math.floor((ev.clientX - r.left) / r.width * NSLOT)); };
 }
@@ -148,7 +151,7 @@ function renderTop() {
   const sl = state.slot, list = [];
   for (const d of D.dirs) { const m = D.m[`${state.day}_${d}`]; for (let i = 0; i < NS; i++) if (m.n[i][sl] >= MINN) list.push({ i, d, v: m.tot[i][sl], c: m.cars[i][sl] }); }
   list.sort((a, b) => b.v - a.v);
-  $('twDesc').textContent = `${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)}, 두 방향을 합쳐 열차 한 대에서 내리는 사람이 많은 순서예요.`;
+  $('twDesc').textContent = `${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)} · 열차 한 대 기준 · 두 방향 모두`;
   $('topwaves').innerHTML = list.slice(0, 5).map((o, r) => { const [b0] = best3(o.c); return `<button class="card tw" data-i="${o.i}" data-d="${o.d}"><div class="r">${r + 1} · ${DIRNAME[o.d]}</div><div class="s">${ST[o.i].name}</div><div class="v num">${o.v}<small>명 · ${b0 + 1}~${b0 + 3}번째 칸</small></div></button>`; }).join('');
   document.querySelectorAll('.tw').forEach(b => b.onclick = () => { stop(); const ch = state.dir !== b.dataset.d; state.dir = b.dataset.d; state.sid = ST[+b.dataset.i].id; if (ch) { syncSeg(); buildRows(); } render(); $('line').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
@@ -187,22 +190,22 @@ function liveBox(i) {
   const fwd = state.dir === '하행' ? 1 : -1;
   // 이 역에 서 있거나 들어오는 열차, 없으면 가장 가까운 앞쪽(상류) 열차
   const cand = LIVE.trains.filter(t => t.dir === state.dir && reaches(t, i) && ((i - t.si) * fwd > 0 || (t.si === i && t.st !== 2))).sort((a, b) => (i - a.si) * fwd - (i - b.si) * fwd);
-  if (!cand.length) return `<div class="livebox"><div class="k">지금 들어오는 열차</div>이 방향으로 오고 있는 열차가 아직 구간 안에 없어요.</div>`;
+  if (!cand.length) return `<div class="livebox"><div class="k">지금 들어오는 열차</div>이 방향 열차가 아직 이 구간에 들어오지 않았어요.</div>`;
   const t = cand[0], gap = (i - t.si) * fwd, m = M(), sl = state.slot, ok = m.n[i][sl] >= MINN;
-  const where = gap === 0 ? (t.st === 1 ? '<b>지금 이 역에 서 있어요.</b>' : '<b>지금 들어오고 있어요.</b>') : `<b>${gap}역 앞 ${ST[t.si].name}</b>${t.st === 2 ? '을 떠났어요' : t.st === 1 ? '에 서 있어요' : '에 들어가고 있어요'}.`;
+  const where = gap === 0 ? (t.st === 1 ? '<b>지금 이 역에 서 있어요.</b>' : '<b>지금 들어오고 있어요.</b>') : (t.st === 2 ? `<b>${gap}역 앞 ${J(ST[t.si].name, '을', '를')}</b> 떠났어요.` : `<b>${gap}역 앞 ${ST[t.si].name}</b>에 ${t.st === 1 ? '서 있어요' : '들어가고 있어요'}.`);
   let stat = '';
   if (ok && m.tot[i][sl] >= 40) { const c = m.cars[i][sl], [b0] = best3(c); stat = ` 이 시간대 평균이면 <b>${m.tot[i][sl]}명</b>이 내리고 ${b0 + 1}~${b0 + 3}번째 칸 쪽이 붐벼요.`; }
   else if (ok) stat = ` 이 시간대에는 평균 ${m.tot[i][sl]}명쯤 내려요.`;
   const nx = cand[1] ? ` 그다음 열차는 ${(i - cand[1].si) * fwd}역 앞 ${ST[cand[1].si].name}에 있어요.` : '';
-  return `<div class="livebox"><div class="k">지금 들어오는 열차 · ${t.to}행${t.last ? ' 막차' : ''}</div>${where}${stat}${nx}<small>실시간 자료에는 열차 위치만 있어요. 사람 수는 6~7월 같은 시간대 평균이에요.</small></div>`;
+  return `<div class="livebox"><div class="k">지금 들어오는 열차 · ${t.to}행${t.last ? ' 막차' : ''}</div>${where}${stat}${nx}<small>열차 위치는 실시간, 사람 수는 6~7월 같은 시간대 평균이에요.</small></div>`;
 }
 function liveMsg() {
   const el = $('liveMsg'); el.hidden = !state.live; if (!state.live) return;
   if (!LIVE.at && !LIVE.reason) { el.textContent = '열차 위치를 받아 오는 중이에요.'; return; }
-  if (!LIVE.ok) { el.textContent = LIVE.reason === 'no-key' || LIVE.reason === 'fetch-failed' || LIVE.reason === 'net' ? '지금은 실시간 열차 위치를 받아 오지 못했어요. 이 시간대 평균만 보여요.' : '오늘 받을 수 있는 횟수를 다 써서 실시간 위치가 잠시 멈췄어요. 이 시간대 평균만 보여요.'; return; }
+  if (!LIVE.ok) { el.textContent = LIVE.reason === 'no-key' || LIVE.reason === 'fetch-failed' || LIVE.reason === 'net' ? '열차 위치를 받아 오지 못했어요. 이 시간대 평균만 보여요.' : '오늘 열차 위치를 받을 수 있는 횟수를 다 썼어요. 이 시간대 평균만 보여요.'; return; }
   if (!LIVE.trains.length) { el.textContent = '지금은 이 구간에 달리는 열차가 없어요.'; return; }
   const n = LIVE.trains.filter(t => t.dir === state.dir).length;
-  el.innerHTML = `<b>${LIVE.at.slice(11, 16)} 기준</b> · ${DIRNAME[state.dir]} 열차 ${n}대가 이 구간에 있어요. 주황 점이 열차가 있는 역이에요. 1분마다 새로 받아요.`;
+  el.innerHTML = `<b>${LIVE.at.slice(11, 16)} 기준</b> · ${DIRNAME[state.dir]} 열차 ${n}대 · 주황 점이 열차 위치예요`;
 }
 async function pullLive() {
   try { const d = await fetch('api/trains', { cache: 'no-store' }).then(r => r.json()); LIVE.ok = !!d.ok; LIVE.reason = d.reason || ''; LIVE.trains = d.trains || []; LIVE.at = d.at || LIVE.at || ''; }

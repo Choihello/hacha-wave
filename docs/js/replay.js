@@ -72,9 +72,9 @@ $('groups').innerHTML = G.map((g, i) => `<div class="grp"><div class="n">${g.nam
 const lead = ON ? Math.round(MD.lead_med / 60) : null;
 $('upcTitle').innerHTML = ON ? `들어오는 열차 <small>세 역 앞 ${MD.up3} 출발 무게로 예상</small>` : '들어오는 열차';
 $('basis').innerHTML = ON
-  ? `<b>7월 평일 ${pad2(MD.peak[0])}~${pad2(MD.peak[1] + 1)}시 열차 ${MD.n}대로 확인</b><br>${MD.thr_big}명 넘게 내린 큰 파도 ${MD.big}번 가운데 ${MD.tp}번을 미리 알렸어요. 알림 ${MD.alerts}번 가운데 ${MD.fp}번은 큰 파도가 아니었어요.<br>예상과 실제의 차이는 열차 한 대에 평균 ${MD.mae_pred}명이에요(늘 평균으로 찍으면 ${MD.mae_base}명).`
-  : MD.peak_mean < 100 ? `이 역·방향은 내리는 사람이 적어 큰 파도 알림을 만들지 않았어요.` : `이 역·방향은 앞 구간 기록이 모자라 큰 파도 알림을 만들지 못했어요.`;
-$('rnote').innerHTML = `${DAY.lbl} ${pad2(WIN)}~${pad2(WIN + 2)}시에 무게를 재는 열차가 ${EV.length}대 들어왔어요. 내린 사람 수는 정차 앞뒤로 줄어든 칸 무게를 사람 수로 바꾼 추정값이에요.${MAP.terminus[R.dir].includes(R.station) ? ' 종착역이라 타고 있던 사람이 모두 내려요.' : ''}${DAY.wd ? '' : ' 알림 기준은 평일 기록으로 정한 값이에요.'}${DAY.month === 6 ? ' 6월은 예상식을 맞출 때 쓴 달이라, 예상이 잘 맞는지는 7월 날짜로 보세요.' : ''}`;
+  ? `<b>7월 평일 ${pad2(MD.peak[0])}~${pad2(MD.peak[1] + 1)}시 열차 ${MD.n}대로 확인</b><br>${MD.thr_big}명 넘게 내린 큰 파도 ${MD.big}번 가운데 ${MD.tp}번을 미리 알렸어요. 알림 ${MD.alerts}번 가운데 ${MD.fp}번은 빗나갔어요.<br>예상은 열차 한 대에 평균 ${MD.mae_pred}명씩 어긋났어요(늘 평균으로 찍으면 ${MD.mae_base}명).`
+  : MD.peak_mean < 100 ? `내리는 사람이 적은 곳이라 큰 파도 알림이 없어요.` : `앞 구간 기록이 모자라 큰 파도 알림이 없어요.`;
+$('rnote').innerHTML = `${DAY.lbl} ${pad2(WIN)}~${pad2(WIN + 2)}시에 무게를 재는 열차가 ${EV.length}대 들어왔어요. 사람 수는 정차 앞뒤로 줄어든 칸 무게로 추정했어요.${MAP.terminus[R.dir].includes(R.station) ? ' 종착역이라 타고 있던 사람이 모두 내려요.' : ''}${DAY.wd ? '' : ' 알림 기준은 평일 기록으로 정한 값이에요.'}${DAY.month === 6 ? ' 예상식은 6월 기록으로 맞췄어요. 예상이 얼마나 맞는지는 7월 날짜에서 보여요.' : ''}`;
 
 const tlEl = $('tl'), tx = t => (t - T0) / (T1 - T0) * 100;
 $('tlTicks').innerHTML = EV.filter(e => e.ts >= T0).map(e => `<div class="tick ${e.big ? 'big' : ''}" style="left:${tx(e.ts)}%"></div>`).join('') +
@@ -306,7 +306,7 @@ function frame(t, smooth = true) {
     pill.style.display = 'block'; pill.textContent = `큰 파도 알림 · ${hm(al.ts)} 도착 · ${mmss(al.ts - t)} 뒤`;
   } else if (al) {
     A.style.display = 'block'; A.className = 'alert done';
-    $('aK').textContent = al.big ? '큰 파도 도착 · 미리 알렸어요' : '도착 · 큰 파도는 아니었어요'; $('aH').textContent = `${al.train}편성 ${al.total}명 하차 (예상 ${al.pred}명)`;
+    $('aK').textContent = al.big ? '큰 파도 도착 · 미리 알렸어요' : '도착 · 알림이 빗나갔어요'; $('aH').textContent = `${al.train}편성 ${al.total}명 하차 (예상 ${al.pred}명)`;
     $('aCd').textContent = `${G[HOT].name} ${hotOf(al)}명`; $('aS').textContent = `알림은 도착 ${mmss(al.ts - al.avail)} 전에 나갔어요.`;
     pill.style.display = 'none';
   } else { A.style.display = 'none'; pill.style.display = 'none'; }
