@@ -1,6 +1,10 @@
 // 하차 파도 지도 · 노선 지도 화면
 const $ = id => document.getElementById(id);
-const [D, ALERTS] = await Promise.all([fetch('data/map.json').then(r => r.json()), fetch('data/alerts.json').then(r => r.json())]);
+// 자료를 못 받으면 빈 화면 대신 안내와 다시 받기 단추를 보여 준다
+const getJSON = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
+let D, ALERTS;
+try { [D, ALERTS] = await Promise.all([getJSON('data/map.json'), getJSON('data/alerts.json')]); }
+catch (e) { document.querySelector('.explore .wrap').innerHTML = '<div class="failbox">자료를 받아 오지 못했어요. 연결을 확인하고 다시 눌러 주세요.<br><button class="btn" onclick="location.reload()">다시 받기</button></div>'; $('fAns').innerHTML = '<div class="fs">자료를 받아 오지 못했어요.</div>'; throw e; }
 const ST = D.stations, NS = ST.length, S0 = D.slot0, NSLOT = D.slots;
 const DIRNAME = { 하행: '사당 방면', 상행: '진접 방면' };
 const MINN = 5;
@@ -230,7 +234,10 @@ fetch('api/lifts').then(r => r.json()).then(d => { if (d.ok) { LIFTS.ok = true; 
 const trainsAt = i => LIVE.trains.filter(t => t.dir === state.dir && t.si === i && reaches(t, i));
 // 진접 방면 열차 가운데 당고개까지만 가는 것은 그 위 세 역에 오지 않는다
 function reaches(t, i) { return !(t.dir === '상행' && t.to === '당고개' && i < 3); }
-function kstNow() { const d = new Date(Date.now() + 9 * 3600e3); return { dow: d.getUTCDay(), h: d.getUTCHours(), m: d.getUTCMinutes() }; }
+// 공휴일(2027년까지): 주말 기록으로 본다
+const HOLI = new Set(['2026-12-25', '2027-01-01', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-03-01', '2027-05-05', '2027-05-13', '2027-06-06', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
+function kstNow() { const d = new Date(Date.now() + 9 * 3600e3), dow = d.getUTCDay(), h = d.getUTCHours(), m = d.getUTCMinutes(), holi = HOLI.has(d.toISOString().slice(0, 10)); return { dow, h, m, holi, off: dow === 0 || dow === 6 || holi, slot: Math.max(0, Math.min(NSLOT - 1, h * 4 + (m / 15 | 0) - S0)), out: h * 4 + (m / 15 | 0) < S0 || h * 4 + (m / 15 | 0) >= S0 + NSLOT }; }
+function toNow() { const k = kstNow(); state.day = k.off ? 'we' : 'wd'; state.slot = k.slot; LIVE.out = k.out; LIVE.holi = k.holi; LIVE.hm = String(k.h).padStart(2, '0') + ':' + String(k.m).padStart(2, '0'); }
 function liveBox(i) {
   if (!state.live || !LIVE.ok || isOrigin(i)) return '';
   const fwd = state.dir === '하행' ? 1 : -1;
@@ -249,19 +256,18 @@ function liveMsg() {
   const el = $('liveMsg'); el.hidden = !state.live; if (!state.live) return;
   if (!LIVE.at && !LIVE.reason) { el.textContent = '열차 위치를 받아 오는 중이에요.'; return; }
   if (!LIVE.ok) { el.textContent = LIVE.reason === 'no-key' || LIVE.reason === 'fetch-failed' || LIVE.reason === 'net' ? '열차 위치를 받아 오지 못했어요. 이 시간대 평균만 보여요.' : '오늘 열차 위치를 받을 수 있는 횟수를 다 썼어요. 이 시간대 평균만 보여요.'; return; }
-  if (!LIVE.trains.length) { el.textContent = '지금은 이 구간에 달리는 열차가 없어요.'; return; }
+  if (!LIVE.trains.length) { el.textContent = `지금(${LIVE.hm})은 이 구간에 달리는 열차가 없어요.${LIVE.out ? ` 아래는 ${hhmm(state.slot)} 기록이에요.` : ''}`; return; }
   const n = LIVE.trains.filter(t => t.dir === state.dir).length;
-  el.innerHTML = `<b>${LIVE.at.slice(11, 16)} 기준</b> · ${DIRNAME[state.dir]} 열차 ${n}대 · 주황 점이 열차 위치예요`;
+  el.innerHTML = `<b>${LIVE.at.slice(11, 16)} 기준</b> · ${DIRNAME[state.dir]} 열차 ${n}대 · 주황 점이 열차 위치예요${LIVE.holi ? ' · 공휴일이라 주말 기록이에요' : ''}${LIVE.out ? ` · 사람 수는 06~23시 기록만 있어 ${hhmm(state.slot)} 것을 보여요` : ''}`;
 }
 async function pullLive() {
   try { const d = await fetch('api/trains', { cache: 'no-store' }).then(r => r.json()); LIVE.ok = !!d.ok; LIVE.reason = d.reason || ''; LIVE.trains = d.trains || []; LIVE.at = d.at || LIVE.at || ''; }
   catch (e) { LIVE.ok = false; LIVE.reason = 'net'; LIVE.trains = []; }
-  if (state.live) { const k = kstNow(); state.day = k.dow === 0 || k.dow === 6 ? 'we' : 'wd'; state.slot = Math.max(0, Math.min(NSLOT - 1, k.h * 4 + (k.m / 15 | 0) - S0)); syncSeg(); render(); }
+  if (state.live) { toNow(); syncSeg(); render(); }
 }
 function enterLive() {
   stop(); state.live = true; $('bLive').classList.add('on'); $('bLive').setAttribute('aria-pressed', 'true');
-  const k = kstNow(); state.day = k.dow === 0 || k.dow === 6 ? 'we' : 'wd'; state.slot = Math.max(0, Math.min(NSLOT - 1, k.h * 4 + (k.m / 15 | 0) - S0));
-  syncSeg(); render(); pullLive(); clearInterval(LIVE.timer); LIVE.timer = setInterval(() => { if (!document.hidden) pullLive(); }, 60000);
+  toNow(); syncSeg(); render(); pullLive(); clearInterval(LIVE.timer); LIVE.timer = setInterval(() => { if (!document.hidden) pullLive(); }, 60000);
 }
 function leaveLive() { if (!state.live) return; state.live = false; clearInterval(LIVE.timer); $('bLive').classList.remove('on'); $('bLive').setAttribute('aria-pressed', 'false'); liveMsg(); }
 $('bLive').onclick = () => { if (state.live) { leaveLive(); render(); } else enterLive(); };

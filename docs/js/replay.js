@@ -12,10 +12,11 @@ const easeIn = x => x < 0 ? 0 : x > 1 ? 1 : x * x * x;
 const pad2 = n => String(n).padStart(2, '0');
 
 // ---------- 무엇을 틀지 ----------
-const MAP = await fetch('data/map.json').then(r => r.json());
+const fail = e => { document.querySelector('.rmain').innerHTML = '<div class="failbox">자료를 받아 오지 못했어요. 연결을 확인하고 다시 눌러 주세요.<br><button class="btn" onclick="location.reload()">다시 받기</button></div>'; throw e; };
+const MAP = await fetch('data/map.json').then(r => r.json()).catch(fail);
 const keys = Object.keys(MAP.replay);
 let key = `${P.get('st')}_${P.get('dir')}`; if (!MAP.replay[key]) key = keys.includes('s16_하행') ? 's16_하행' : keys[0];
-const R = await fetch(`data/replay/${encodeURIComponent(key)}.json`).then(r => r.json());
+const R = await fetch(`data/replay/${encodeURIComponent(key)}.json`).then(r => r.json()).catch(fail);
 const MD = R.model, ON = MD.on;
 const si = MAP.stations.findIndex(s => s.id === key.split('_')[0]);
 const WK = '일월화수목금토';

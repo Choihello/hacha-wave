@@ -88,7 +88,7 @@
 
 /* 타는 사람 안내 */
 .citizen { padding: 18px; }
-.tagl { font-size: 13px; font-weight: 700; color: var(--orange); }
+.tagl { font-size: 13px; font-weight: 700; color: var(--orange-t); }
 .citizen h3 { font-size: 21px; font-weight: 800; color: var(--navy); margin: 4px 0 2px; letter-spacing: -.3px; }
 .route { font-size: 14.5px; color: var(--grey); }
 .route b { color: var(--ink); font-weight: 700; }

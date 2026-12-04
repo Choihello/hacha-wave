@@ -5,7 +5,7 @@
 :root {
   --navy: #17264A; --navy2: #2A3B63; --orange: #E8542A; --orange2: #F28B66; --orange-soft: #FDEDE6;
   --sky: #00A5DE; --green: #2E8B57; --violet: #7A5195;
-  --ink: #1F2633; --grey: #5A6372; --muted: #7C8595; --line: #E3E0D8; --pale: #F3F1EC; --bg: #F5F2EC; --card: #FFFFFF;
+  --ink: #1F2633; --grey: #5A6372; --muted: #626C7C; --orange-t: #BF3D18; --line: #E3E0D8; --pale: #F3F1EC; --bg: #F5F2EC; --card: #FFFFFF;
   --shadow: 0 1px 2px rgba(23,38,74,.06), 0 8px 24px rgba(23,38,74,.07);
   --wrap: 1240px;
 }
@@ -80,7 +80,7 @@ button { font-family: inherit; }
 .tot { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--navy); }
 .tot span { flex: none; width: 42px; text-align: right; }
 .tot i { display: block; height: 8px; border-radius: 4px; background: var(--navy); min-width: 1px; }
-.tot.big { color: var(--orange); } .tot.big i { background: var(--orange); }
+.tot.big { color: var(--orange-t); } .tot.big i { background: var(--orange); }
 .lfoot { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 12px 8px 4px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 8px; }
 .scale { display: inline-flex; align-items: center; gap: 6px; }
 .scale i { display: inline-block; width: 110px; height: 10px; border-radius: 5px; }
@@ -91,7 +91,7 @@ button { font-family: inherit; }
 .detail .sub { font-size: 14px; color: var(--grey); margin-top: 3px; }
 .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .tag { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--pale); color: var(--grey); }
-.tag.t { background: var(--navy); color: #fff; } .tag.o { background: var(--orange-soft); color: var(--orange); }
+.tag.t { background: var(--navy); color: #fff; } .tag.o { background: var(--orange-soft); color: var(--orange-t); }
 .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
 .kpis div { background: var(--pale); border-radius: 14px; padding: 10px 12px; font-size: 12px; color: var(--muted); line-height: 1.35; }
 .kpis b { display: block; font-size: 24px; font-weight: 800; color: var(--navy); line-height: 1.1; }
@@ -206,7 +206,7 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .lg-row .lb { display: none; font-style: normal; font-size: 11.5px; color: var(--muted); font-weight: 500; margin-right: 5px; }
 .lg-row .yr { font-weight: 700; color: var(--navy); font-size: 14.5px; }
 .lg-row .yr span { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
-.lg-row .yr.old, .lg-row .yr.old span { color: var(--orange); }
+.lg-row .yr.old, .lg-row .yr.old span { color: var(--orange-t); }
 .lg-row .yr.old span { font-weight: 700; }
 .strip2 { display: grid; grid-template-columns: repeat(68, 1fr); gap: 0; height: 20px; border-radius: 5px; overflow: hidden; }
 .strip2 i { display: block; }
@@ -231,7 +231,7 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .row .nm.train::after { width: 13px; height: 13px; margin-top: -6.5px; left: -2px; background: var(--orange); box-shadow: 0 0 0 3px rgba(232,84,42,.25); animation: blink 1.6s ease-in-out infinite; }
 .row .nm.train em { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: var(--orange); border-radius: 999px; padding: 0 7px; margin-left: 6px; vertical-align: 1px; }
 .livebox { margin-top: 14px; border-radius: 16px; padding: 14px 16px; background: #fff; box-shadow: inset 0 0 0 2px var(--orange); font-size: 15px; line-height: 1.55; }
-.livebox .k { font-size: 12.5px; font-weight: 700; color: var(--orange); margin-bottom: 3px; }
+.livebox .k { font-size: 12.5px; font-weight: 700; color: var(--orange-t); margin-bottom: 3px; }
 .livebox b { color: var(--navy); font-weight: 800; }
 .livebox small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 @media (max-width: 640px) { .row .nm.train em { display: none; } .livebtn { padding: 7px 12px 7px 10px; font-size: 13.5px; } }
@@ -256,7 +256,7 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .frow label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
 .frow select { display: block; width: 100%; margin-top: 4px; font-family: inherit; font-size: 15px; font-weight: 700; color: var(--navy); background: var(--pale); border: 0; border-radius: 12px; padding: 10px 8px; cursor: pointer; min-width: 0; }
 .fans { margin-top: 14px; background: var(--orange-soft); border-radius: 16px; padding: 14px 16px; }
-.fans .fk { font-size: 12.5px; font-weight: 700; color: var(--orange); }
+.fans .fk { font-size: 12.5px; font-weight: 700; color: var(--orange-t); }
 .fans .fb { font-size: 28px; font-weight: 800; color: var(--navy); letter-spacing: -.5px; line-height: 1.25; margin-top: 2px; }
 .fans .fs { font-size: 14.5px; color: #333B49; margin-top: 6px; line-height: 1.5; }
 .tt { position: fixed; z-index: 60; display: none; pointer-events: none; background: var(--navy); color: #fff; font-size: 13px; font-weight: 500; border-radius: 10px; padding: 6px 10px; white-space: nowrap; box-shadow: 0 6px 18px rgba(23,38,74,.3); }
@@ -269,3 +269,17 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .lg-tools { margin-top: 26px; overflow-x: auto; }
 .lg-tools + .ledger { margin-top: 12px; }
 .strip2 { cursor: crosshair; }
+
+/* 휴대폰: 누를 곳을 키우고, 탈 칸 찾기를 제목 바로 아래로 */
+@media (max-width: 640px) {
+  .row { padding-top: 8px; padding-bottom: 8px; }
+  .seg button { padding: 9px 12px; }
+  .livebtn { padding: 10px 13px 10px 11px; }
+  .nav a { padding: 9px 7px; }
+  .hero-grid { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
+  .hero-grid .eyebrow { align-self: flex-start; }
+  .hero-copy { display: contents; }
+  .hero-grid .eyebrow { order: 1; } .hero-grid h1 { order: 2; } .hero-grid .finder { order: 3; margin-bottom: 18px; } .hero-grid .lede { order: 4; } .hero-grid .facts { order: 5; }
+}
+.failbox { margin: 40px auto; max-width: 520px; text-align: center; font-size: 16px; color: var(--grey); }
+.failbox .btn { margin-top: 14px; }

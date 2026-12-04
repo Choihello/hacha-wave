@@ -1,6 +1,6 @@
 // 하차 파도 지도 · 에스컬레이터 부하 장부
 const $ = id => document.getElementById(id);
-const [D, E] = await Promise.all([fetch('data/map.json').then(r => r.json()), fetch('data/escalators.json').then(r => r.json())]);
+const [D, E] = await Promise.all([fetch('data/map.json').then(r => r.json()), fetch('data/escalators.json').then(r => r.json())]).catch(e => { $('ledger').innerHTML = '<div class="failbox">자료를 받아 오지 못했어요. 연결을 확인하고 다시 눌러 주세요.<br><button class="btn" onclick="location.reload()">다시 받기</button></div>'; throw e; });
 const S0 = D.slot0, NSLOT = D.slots, MINN = 5;
 const hhmm = sl => { const q = sl + S0; return String(q / 4 | 0).padStart(2, '0') + ':' + String(q % 4 * 15).padStart(2, '0'); };
 const CAP = { 1200: 150, 800: 100 };
