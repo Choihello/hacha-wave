@@ -245,3 +245,5 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .liftbox li span { display: block; font-size: 12.5px; color: var(--grey); }
 .note.liftok { margin-top: 14px; }
 .lg-row .nm em.fix { font-style: normal; font-size: 11.5px; font-weight: 700; color: #9A6A00; background: #FFF4DE; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+
+.fi.es.dn { border-bottom: 0; border-top: 10px solid #A9C9B6; }

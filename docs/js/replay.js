@@ -50,7 +50,7 @@ const first = EV.find(e => e.ts >= T0); if (first) now = Math.max(T0, first.ts -
 const FACS = R.facilities;
 const G = [{ name: '앞쪽', cars: [1, 2, 3] }, { name: '가운데', cars: [4, 5, 6, 7] }, { name: '뒤쪽', cars: [8, 9, 10] }].map(g => {
   const f = FACS.filter(x => g.cars.includes(x.car));
-  return { ...g, idx: g.cars.map(c => c - 1), walk: f.some(x => x.type !== '엘리베이터'), fac: f.map(x => `${x.car}-${x.door} ${x.type === '에스컬레이터' ? '에스컬레이터' : x.type}`).join(' · ') || '계단 없음' };
+  return { ...g, idx: g.cars.map(c => c - 1), walk: f.some(x => x.type !== '엘리베이터' && x.out !== false), fac: f.filter(x => x.out !== false).map(x => `${x.car}-${x.door} ${x.type}`).join(' · ') || '나가는 계단 없음' };
 });
 const dkey = `${DAY.wd ? 'wd' : 'we'}_${R.dir}`, MC = MAP.m[dkey].cars[si];
 const statAt = t => MC[clamp(Math.floor(t / 900) - MAP.slot0, 0, MAP.slots - 1)];
@@ -148,7 +148,7 @@ const FAC = FACS.map(f => {
   } else {
     const w = f.type === '계단' ? 3.0 : 1.6;
     box(w + 0.5, 0.1, 5.2, M(0x3A3F4A), x, 0.02, z0 + 2.6, false);
-    const sm = M(facCol[f.type]);
+    const sm = M(f.out === false ? 0xA9C9B6 : facCol[f.type]);   // 내려오는 에스컬레이터는 옅게
     for (let i = 0; i < 7; i++) box(w, 0.25, 0.7, sm, x, -0.1 - i * 0.32, z0 + 0.4 + i * 0.68, false);
     for (const sx of [-1, 1]) box(0.12, 0.9, 5.2, M(0xB8C0CC, { metalness: .4 }), x + sx * (w / 2 + 0.2), 0.45, z0 + 2.6);
   }
@@ -169,7 +169,7 @@ for (const e of EV) {
     const n = Math.round(e.cars[k] / PER);
     for (let j = 0; j < n; j++) {
       const d = 1 + (j % 4), dx = doorX(k + 1, d) + (rnd() - .5) * 0.8;
-      const cand = FAC.map((f, i) => ({ i, dist: Math.abs(f.x - dx) + (f.type === '엘리베이터' ? 12 : 0) + (f.type === '에스컬레이터' ? -1.5 : 0) })).sort((a, b) => a.dist - b.dist);
+      const cand = FAC.map((f, i) => ({ i, dist: Math.abs(f.x - dx) + (f.type === '엘리베이터' ? 12 : 0) + (f.type === '에스컬레이터' ? -1.5 : 0) })).filter(c => FAC[c.i].out !== false).sort((a, b) => a.dist - b.dist);   // 내려오는 에스컬레이터로는 못 나간다
       const fi = (rnd() < 0.12 && cand[1]) ? cand[1].i : cand[0].i;
       const t0 = e.ts + DOOR_OPEN + Math.floor(j / 4) * 1.1 + rnd() * 0.6;
       const f = FAC[fi], dist = Math.hypot(f.x - dx, f.z0 - 1.5);
@@ -209,7 +209,7 @@ const ov = $('ov');
 const mk = cls => { const d = document.createElement('div'); d.className = 'lbl ' + cls; ov.appendChild(d); return d; };
 const L_car = Array.from({ length: 10 }, (_, i) => { const d = mk('car'); d.textContent = i + 1; return d; });
 const L_cnt = Array.from({ length: 10 }, () => mk('cnt'));
-const CL = []; FAC.forEach(f => { const c = CL.find(c => Math.abs(c.x - f.x) < 7); const nm = `${f.car}-${f.door} ${f.type === '에스컬레이터' ? '에스컬' : f.type}`; if (c) { c.names.push(nm); c.x = (c.x + f.x) / 2; } else CL.push({ x: f.x, z: f.z0, names: [nm] }); });
+const CL = []; FAC.forEach(f => { const c = CL.find(c => Math.abs(c.x - f.x) < 7); if (f.out === false) return; const nm = `${f.car}-${f.door} ${f.type === '에스컬레이터' ? '에스컬' : f.type}`; if (c) { c.names.push(nm); c.x = (c.x + f.x) / 2; } else CL.push({ x: f.x, z: f.z0, names: [nm] }); });
 const L_fac = CL.map(c => { const d = mk('fac'); d.textContent = c.names.join(' · '); return d; });
 const proj = (x, y, z) => { tmpP.set(x, y, z).project(cam); return [(tmpP.x + 1) / 2 * W3, (1 - tmpP.y) / 2 * H3]; };
 const place = (el, x, y, z, show = true) => { if (!show) { el.style.display = 'none'; return; } const [sx, sy] = proj(x, y, z); if (sx < 30 || sx > W3 - 30 || sy < 70 || sy > H3 - 50 || tmpP.z > 1) { el.style.display = 'none'; return; } el.style.display = 'block'; el.style.left = sx + 'px'; el.style.top = sy + 'px'; };

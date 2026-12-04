@@ -67,16 +67,35 @@ for r in json.load(open(os.path.join(HERE, 'src', 'fastexit_line4.json'), encodi
     if st not in SID or not r['qckgffVhclDoorNo'][0].isdigit(): continue
     car, door = map(int, r['qckgffVhclDoorNo'].split('-'))
     o = fast.setdefault(st, {}).setdefault(r['upbdnbSe'], {'toward': RENAME.get(r['drtnInfo'], r['drtnInfo']), 'fac': []})
-    o['fac'].append([r['plfmCmgFac'], car, door])
+    o['fac'].append([r['plfmCmgFac'], car, door, r.get('elvtrNo') or ''])
+# 에스컬레이터가 승강장에서 나가는 것인지 들어오는 것인지: 설치현황의 운행 층으로 가린다(대합실 것은 승강장 시설에서 뺀다)
+_e = pd.read_csv(os.path.join(HERE, 'src', '서울교통공사_에스컬레이터설치현황_20260901.csv'), encoding='cp949'); _e.columns = [c.replace(' ', '') for c in _e.columns]
+_e = _e[_e['호선'] == '4호선'].copy(); _e['st'] = _e['역명'].str.replace(r'\(.*\)', '', regex=True).str.strip()
+def _fl(g, n):
+    n = str(n).strip(); v = 1.5 if n == 'M' else float(n)
+    return v if g.strip() == '지상' else -v
+_e['s'] = [_fl(a, b) for a, b in zip(_e['시작층(지상_지하)'], _e['시작층(운행역층)'])]; _e['e'] = [_fl(a, b) for a, b in zip(_e['종료층(지상_지하)'], _e['종료층(운행역층)'])]
+_e['cc'] = _e['시작층(상세위치)'].str.contains('대합실')
+_listed = {f[3] for v in fast.values() for o in v.values() for f in o['fac'] if f[0] == '에스컬레이터'}
+ESOUT = {}                                             # 일련번호 → True(나감) / False(들어옴) / 'cc'(대합실)
+for st, g in _e.groupby('st'):
+    p = g[g['승강기일련번호'].isin(_listed) & ~g.cc]
+    for r in g[g['승강기일련번호'].isin(_listed) & g.cc].itertuples(): ESOUT[getattr(r, '승강기일련번호')] = 'cc'
+    if p.empty: continue
+    plat = p[['s', 'e']].min().min() if (p[['s', 'e']] < 0).any().any() else p[['s', 'e']].max().max()
+    for r in p.itertuples(): ESOUT[getattr(r, '승강기일련번호')] = 'cc' if plat not in (r.s, r.e) else bool(r.s == plat)   # 승강장에 닿지 않는 것도 뺀다
+for v in fast.values():
+    for o in v.values():
+        o['fac'] = [[t, c, d, (ESOUT.get(sn) if t == '에스컬레이터' else None)] for t, c, d, sn in o['fac'] if ESOUT.get(sn) != 'cc']
 ORDF = {'엘리베이터': 0, '에스컬레이터': 1, '계단': 2}
 for v in fast.values():
-    for o in v.values(): o['fac'].sort(key=lambda f: (ORDF.get(f[0], 3), f[1], f[2]))
+    for o in v.values(): o['fac'].sort(key=lambda f: (ORDF.get(f[0], 3), f[1], f[2], f[3] is False))
 fac = {}
 for s, v in fast.items():
     fac[SID[s]] = {}
     for d, o in v.items():
         seen = []; [seen.append(f) for f in o['fac'] if f not in seen]
-        fac[SID[s]][d] = {'toward': o['toward'], 'fac': [{'type': t, 'car': c, 'door': dr} for t, c, dr in seen]}
+        fac[SID[s]][d] = {'toward': o['toward'], 'fac': [dict({'type': t, 'car': c, 'door': dr}, **({'out': out} if out is not None else {})) for t, c, dr, out in seen]}
 days = sorted(e.date.astype(str).unique())
 stations = [{'id': SID[s], 'name': s, 'transfer': TRANSFER.get(s, [])} for s in ORDER]
 

@@ -106,17 +106,18 @@ function renderDetail() {
     h += `<div class="carn">${c.map((_, k) => `<span>${k + 1}</span>`).join('')}</div>`;
     if (fac) {
       const offLeft = {};   // 같은 문 앞에 여러 대가 있으면 멈춘 대수만큼만 흐리게
-      const isOff = f => { const k = `${f.type}${f.car}-${f.door}`; if (!(k in offLeft)) offLeft[k] = stoppedAt(i, f); if (offLeft[k] > 0) { offLeft[k]--; return true; } return false; };
-      h += `<div class="facrow">${c.map((_, k) => `<div>${fac.filter(f => f.car === k + 1).map(f => { const off = isOff(f); return `<i class="fi ${FN[f.type][0]} ${off ? 'off' : ''}" title="${f.car}-${f.door} ${f.type}${off ? ' · 보수 중' : ''}"></i>`; }).join('')}</div>`).join('')}</div>`;
-      h += `<div class="legend"><span><i class="fi st"></i> 계단</span><span><i class="fi es"></i> 에스컬레이터</span><span><i class="fi el"></i> 엘리베이터</span><span>그 칸 문 앞에 있어요</span>${fac.some(f => stoppedAt(i, f) > 0) ? '<span>흐린 것은 보수 중</span>' : ''}</div>`;
+      const isOff = f => { if (f.out === false) return false; const k = `${f.type}${f.car}-${f.door}`; if (!(k in offLeft)) offLeft[k] = stoppedAt(i, f); if (offLeft[k] > 0) { offLeft[k]--; return true; } return false; };
+      h += `<div class="facrow">${c.map((_, k) => `<div>${fac.filter(f => f.car === k + 1).map(f => { const off = isOff(f); return `<i class="fi ${FN[f.type][0]} ${f.out === false ? 'dn' : ''} ${off ? 'off' : ''}" title="${f.car}-${f.door} ${f.out === false ? '내려오는 ' : ''}${f.type}${off ? ' · 보수 중' : ''}"></i>`; }).join('')}</div>`).join('')}</div>`;
+      h += `<div class="legend"><span><i class="fi st"></i> 계단</span><span><i class="fi es"></i> 에스컬레이터</span>${fac.some(f => f.out === false) ? '<span><i class="fi es dn"></i> 내려오는 에스컬레이터</span>' : ''}<span><i class="fi el"></i> 엘리베이터</span><span>그 칸 문 앞에 있어요</span>${fac.some(f => stoppedAt(i, f) > 0) ? '<span>흐린 것은 보수 중</span>' : ''}</div>`;
     }
     if (tot >= 40) {
-      const hotFac = fac ? fac.filter(f => f.car >= b0 + 1 && f.car <= b0 + 3 && f.type !== '엘리베이터') : [];
+      const usable = f => f.type !== '엘리베이터' && f.out !== false;   // 내린 사람이 탈 수 있는 것: 계단과 올라가는(나가는) 에스컬레이터
+      const hotFac = fac ? fac.filter(f => f.car >= b0 + 1 && f.car <= b0 + 3 && usable(f)) : [];
       let say = skew ? `내리는 사람의 <b>${share}%</b>가 <b>${b0 + 1}~${b0 + 3}번째 칸</b>에서 나와요.` : `칸마다 비슷하게 내려요. 가장 많은 ${b0 + 1}~${b0 + 3}번째 칸이 <b>${share}%</b>예요.`;
       if (skew && hotFac.length) say += ` 그 앞 ${J(facText(hotFac), '이', '가')} 가장 붐벼요.`;
       if (fac) {
         // 덜 붐비는 계단: 같은 승강장에서 하차가 가장 적게 지나가는 계단·에스컬레이터
-        const others = fac.filter(f => f.type !== '엘리베이터' && !(f.car >= b0 + 1 && f.car <= b0 + 3) && !(f.type === '에스컬레이터' && stoppedAt(i, f) > 0));
+        const others = fac.filter(f => usable(f) && !(f.car >= b0 + 1 && f.car <= b0 + 3) && !(f.type === '에스컬레이터' && stoppedAt(i, f) > 0));
         if (others.length && skew) {
           const load = f => (c[f.car - 2] ?? 0) * .5 + c[f.car - 1] + (c[f.car] ?? 0) * .5;
           const calm = others.reduce((a, b) => load(b) < load(a) ? b : a);
