@@ -81,14 +81,15 @@ $('tlTicks').innerHTML = EV.filter(e => e.ts >= T0).map(e => `<div class="tick $
   [0, .5, 1, 1.5, 2].map(h => `<div class="hrs" style="left:${h * 50}%">${pad2(WIN + (h | 0))}:${h % 1 ? '30' : '00'}</div>`).join('');
 let dragTL = false;
 const tlSet = ev => { const r = tlEl.getBoundingClientRect(); now = T0 + clamp((ev.clientX - r.left) / r.width, 0, 1) * (T1 - T0); };
-tlEl.addEventListener('pointerdown', e => { dragTL = true; tlEl.setPointerCapture(e.pointerId); tlSet(e); });
+tlEl.addEventListener('pointerdown', e => { dragTL = true; try { tlEl.setPointerCapture(e.pointerId); } catch (err) {} tlSet(e); });
 tlEl.addEventListener('pointermove', e => { if (dragTL) tlSet(e); });
 tlEl.addEventListener('pointerup', () => dragTL = false);
 
 // ---------- 화면 크기에 맞추기 ----------
 const W3 = 1012, H3 = 588;
 let SC = 1;
-function fit() { SC = $('scene').clientWidth / W3; $('sceneIn').style.transform = `scale(${SC})`; }
+// 좁은 화면에서는 그림을 세로에 맞춰 키우고 양옆을 잘라 낸다
+function fit() { const sc = $('scene'), w = sc.clientWidth, h = sc.clientHeight; SC = Math.max(w / W3, h / H3); const el = $('sceneIn'); el.style.transform = `scale(${SC})`; el.style.left = (w - W3 * SC) / 2 + 'px'; el.style.top = (h - H3 * SC) / 2 + 'px'; }
 addEventListener('resize', fit); fit();
 
 // ---------- 3D 장면 ----------
@@ -190,7 +191,7 @@ const VIEWS = { all: { tx: 46, tz: 5, az: 1.12, el: 0.40, zoom: 150 }, back: { t
 const startView = HOT === 0 ? { ...VIEWS.all, tx: -46, az: -1.12 } : VIEWS.all;
 VIEWS.all = startView;
 let view = { ...VIEWS.all }, goal = { ...view };
-if (SC < 0.62) { view = { ...VIEWS[HOT === 0 ? 'front' : 'back'], zoom: 96 }; goal = { ...view }; document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === (HOT === 0 ? 'front' : 'back'))); }
+if ($('scene').clientWidth < 620) { view = { ...VIEWS[HOT === 0 ? 'front' : 'back'], zoom: 96 }; goal = { ...view }; document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === (HOT === 0 ? 'front' : 'back'))); }
 function placeCam() {
   const r = view.zoom;
   cam.position.set(view.tx + r * Math.sin(view.az) * Math.cos(view.el), r * Math.sin(view.el), view.tz + r * Math.cos(view.az) * Math.cos(view.el));
@@ -198,10 +199,25 @@ function placeCam() {
 }
 function setView(v) { goal = { ...VIEWS[v] }; document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }
 document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
-let drag = null;
-canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, az: goal.az, el: goal.el }; });
-addEventListener('pointermove', e => { if (!drag) return; goal.az = clamp(drag.az - (e.clientX - drag.x) * 0.004 / SC, -1.5, 1.5); goal.el = clamp(drag.el + (e.clientY - drag.y) * 0.003 / SC, 0.18, 1.4); });
-addEventListener('pointerup', () => drag = null); addEventListener('pointercancel', () => drag = null);
+// 끌어서 돌리기 · 두 손가락으로 확대. 손가락으로 위아래로 미는 것은 페이지 스크롤에 맡긴다(touch-action: pan-y)
+let drag = null, pinch = null; const pts = new Map();
+const zoomBy = k => { goal.zoom = clamp(goal.zoom * k, 35, 320); };
+canvas.addEventListener('pointerdown', e => {
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: goal.zoom }; drag = null; }
+  else drag = { x: e.clientX, y: e.clientY, az: goal.az, el: goal.el, touch: e.pointerType === 'touch', moved: false };
+});
+addEventListener('pointermove', e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; goal.zoom = clamp(pinch.zoom * pinch.d / Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), 35, 320); return; }
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
+  goal.az = clamp(drag.az - (e.clientX - drag.x) * 0.004 / SC, -1.5, 1.5);
+  if (!drag.touch) goal.el = clamp(drag.el + (e.clientY - drag.y) * 0.003 / SC, 0.18, 1.4);
+});
+const endPtr = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (e.type === 'pointerup' && drag && drag.touch && !drag.moved) tapCar(e); if (!pts.size) drag = null; };
+addEventListener('pointerup', endPtr); addEventListener('pointercancel', endPtr);
+$('bzin').onclick = () => zoomBy(0.8); $('bzout').onclick = () => zoomBy(1.25);
 canvas.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); goal.zoom = clamp(goal.zoom * (e.deltaY < 0 ? 0.89 : 1.12), 35, 320); }, { passive: false });
 canvas.addEventListener('dblclick', () => setView('all'));
 
@@ -221,7 +237,15 @@ canvas.addEventListener('pointermove', e => {
   ray.setFromCamera(mouse, cam); const hit = ray.intersectObjects(train.children, true)[0];
   hoverCar = hit ? train.children.indexOf(hit.object.parent) : -1; hoverXY = [(e.clientX - r.left) / r.width * W3, (e.clientY - r.top) / r.height * H3];
 });
-canvas.addEventListener('pointerleave', () => hoverCar = -1);
+canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hoverCar = -1; });
+// 손가락으로 칸을 누르면 그 칸 숫자를 잠깐 보여 준다
+let tapTimer = null;
+function tapCar(e) {
+  const r = canvas.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(mouse, cam); const hit = ray.intersectObjects(train.children, true)[0];
+  hoverCar = hit ? train.children.indexOf(hit.object.parent) : -1; hoverXY = [(e.clientX - r.left) / r.width * W3, (e.clientY - r.top) / r.height * H3];
+  clearTimeout(tapTimer); tapTimer = setTimeout(() => hoverCar = -1, 2600);
+}
 
 // ---------- 한 프레임 ----------
 const judge = e => !ON ? ['', 'norm'] : e.big && e.alert ? ['미리 알림', 'ok'] : e.big ? ['큰 파도 · 알림 없음', 'miss'] : e.alert ? ['알림 · 실제는 보통', 'over'] : ['보통', 'norm'];
@@ -320,8 +344,31 @@ function frame(t, smooth = true) {
 }
 // ---------- 재생 ----------
 let prev = performance.now();
-function loop(ts) { const dt = Math.min(0.1, (ts - prev) / 1000); prev = ts; if (playing && !dragTL) { now += dt * speed; if (now > T1) now = T0; } frame(now); requestAnimationFrame(loop); }
-$('bplay').onclick = () => { playing = !playing; $('bplay').textContent = playing ? '❚❚' : '▶'; $('bplay').setAttribute('aria-label', playing ? '멈춤' : '재생'); };
+// 빈 승강장 건너뛰기: 내린 사람이 다 빠지고 다음 열차까지 한참 남았으면 다음 열차 30초 전으로 간다. 알림이 뜨는 순간은 건너뛰지 않는다
+function skipIdle() {
+  const nxt = EV.find(e => e.ts > now); if (!nxt || nxt.ts - now < 45) return;
+  const last = EV.filter(e => e.ts <= now).pop(); if (last && now < last.ts + 170) return;
+  if (EV.some(e => e.alert && e.avail <= now && now < e.ts)) return;
+  let to = nxt.ts - 30; const al = EV.find(e => e.alert && e.avail > now && e.avail < to); if (al) to = al.avail - 4;
+  if (to - now > 20) now = to;
+}
+function loop(ts) { const dt = Math.min(0.1, (ts - prev) / 1000); prev = ts; if (playing && !dragTL) { now += dt * speed; if ($('cSkip').checked) skipIdle(); if (now > T1) now = T0; } frame(now); requestAnimationFrame(loop); }
+const setPlay = v => { playing = v; $('bplay').textContent = playing ? '❚❚' : '▶'; $('bplay').setAttribute('aria-label', playing ? '멈춤' : '재생'); };
+const goTrain = dir => { const list = EV.filter(e => e.ts >= T0); if (!list.length) return; const cur = list.filter(e => e.ts - 12 <= now + 1).pop(); let k = cur ? list.indexOf(cur) + dir : (dir > 0 ? 0 : list.length - 1); if (dir < 0 && cur && now - (cur.ts - 12) > 20) k = list.indexOf(cur); k = dir < 0 ? Math.max(0, k) : k % list.length; now = list[k].ts - 12; };   // 처음 열차에서 뒤로 가면 그 열차 처음으로, 마지막에서 앞으로 가면 처음 열차로
+$('bprevT').onclick = () => goTrain(-1); $('bnextT').onclick = () => goTrain(1);
+const BIGS = EV.filter(e => e.big && e.ts >= T0);
+if (BIGS.length) { $('bbig').hidden = false; $('bbig').onclick = () => { const e = BIGS.find(e => e.ts - 12 > now + 1) || BIGS[0]; now = e.alert && e.avail ? Math.max(T0, e.avail - 4) : e.ts - 12; }; }
+addEventListener('keydown', e => {
+  const t = e.target; if (e.metaKey || e.ctrlKey || e.altKey || t.matches('input, select, textarea')) return;
+  if (e.key === ' ' && !t.matches('button, a')) setPlay(!playing);
+  else if (e.key === 'ArrowRight') goTrain(1);
+  else if (e.key === 'ArrowLeft') goTrain(-1);
+  else if (e.key === 'ArrowUp') speed = Math.min(160, speed * 2);
+  else if (e.key === 'ArrowDown') speed = Math.max(1, Math.round(speed / 2));
+  else return;
+  e.preventDefault();
+});
+$('bplay').onclick = () => setPlay(!playing);
 $('bslow').onclick = () => speed = Math.max(1, Math.round(speed / 2));
 $('bfast').onclick = () => speed = Math.min(160, speed * 2);
 if (P.get('t')) { now = sec(P.get('t')); playing = false; $('bplay').textContent = '▶'; }

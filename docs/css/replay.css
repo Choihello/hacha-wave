@@ -23,7 +23,7 @@
 /* 3D: 안쪽은 1012×588로 그리고 통째로 줄이거나 늘린다 */
 .scene { position: relative; overflow: hidden; background: linear-gradient(180deg, #FBFAF7 0%, #EFEBE4 100%); aspect-ratio: 1012 / 588; }
 .scene-in { position: absolute; left: 0; top: 0; width: 1012px; height: 588px; transform-origin: 0 0; }
-#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
 #gl:active { cursor: grabbing; }
 .ov { position: absolute; inset: 0; pointer-events: none; }
 .lbl { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
@@ -118,8 +118,16 @@
   .pick select { max-width: 200px; font-size: 14px; padding: 7px 10px; }
   .clock { font-size: 24px; min-width: 104px; }
   .groups { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 6px; }
-  .sc-legend, .sc-top, .views { display: none; }
+  .sc-legend, .sc-top { display: none; }
+  .scene { aspect-ratio: 5 / 4; }
+  .views { right: auto; left: 50%; transform: translateX(-50%) scale(1.25); transform-origin: 50% 100%; bottom: 22px; white-space: nowrap; }
   .grp { border-right: 0; }
 }
 
 body.wide .top .wrap { max-width: 1480px; }
+
+.ctl .jump { border: 0; cursor: pointer; font-size: 13.5px; font-weight: 700; color: #fff; background: var(--orange); border-radius: 999px; padding: 9px 14px; white-space: nowrap; }
+.ctl .skip { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--grey); margin-left: 4px; white-space: nowrap; cursor: pointer; }
+.ctl .skip input { accent-color: var(--navy); width: 15px; height: 15px; }
+.ctl { flex-wrap: wrap; }
+.views button.z { padding: 6px 10px; font-weight: 800; }

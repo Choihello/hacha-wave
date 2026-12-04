@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/Paperlogy-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=6">
+<link rel="stylesheet" href="css/app.css?v=7">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -26,7 +26,8 @@
 </div></header>
 
 <main>
-  <section class="hero"><div class="wrap">
+  <section class="hero"><div class="wrap hero-grid">
+    <div class="hero-copy">
     <p class="eyebrow"><span class="badge4">4</span>서울 지하철 4호선 · 진접~사당 28개 역</p>
     <h1>붐비는 곳은 열차 안보다<br><em>내린 다음 계단 앞</em>이에요.</h1>
     <p class="lede">열차가 서면 몇 개 문에서 수백 명이 한꺼번에 내려 같은 계단으로 몰려요. 4호선 새 전동차는 칸마다 무게를 재요. 그 무게로 역마다 몇 번째 칸에서 몇 명이 내리는지 계산했어요.</p>
@@ -34,6 +35,16 @@
       <div><b class="num" id="fStops">22만</b>번의 정차</div>
       <div><b class="num" id="fDays">61일</b>2026년 6~7월</div>
       <div><b class="num" id="fTrains">22편성</b>무게를 재는 열차</div>
+    </div>
+    </div>
+    <div class="card finder" id="finder">
+      <h2 class="fq">어느 칸에 탈까요?</h2>
+      <div class="frow">
+        <label>내릴 역<select id="fSt"></select></label>
+        <label>가는 방향<select id="fDir"><option value="하행">사당 방면</option><option value="상행">진접 방면</option></select></label>
+        <label>도착 시간<select id="fTime"></select></label>
+      </div>
+      <div class="fans" id="fAns" aria-live="polite"></div>
     </div>
   </div></section>
 
@@ -60,6 +71,7 @@
           <span class="scale">칸마다 내리는 사람 0<i id="scaleBar"></i>100명+</span>
           <span>칸 번호 1 = 맨 앞 칸</span>
           <span>빗금 = 열차 5대 미만</span>
+          <span class="kbd">← → 시간 · ↑ ↓ 역 · 스페이스 재생</span>
         </div>
       </div>
       <aside class="card detail" id="detail" aria-live="polite"></aside>
@@ -76,6 +88,6 @@
   자료: 서울교통공사 「4호선 열차 칸별 혼잡도 정보」(공공데이터포털, 2026년 6~7월) · 빠른하차 정보<br>
   2026 지하철 혼잡도 및 안전시설 데이터 활용 서비스 발굴 공모전 최우수상 기획을 최광범이 개인으로 만들어 운영해요 · <a href="about.html">계산 방법</a>
 </div></footer>
-<script type="module" src="js/explorer.js?v=8"></script>
+<script type="module" src="js/explorer.js?v=9"></script>
 </body>
 </html>

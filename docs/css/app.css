@@ -247,3 +247,25 @@ table.t tr.good td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
 .lg-row .nm em.fix { font-style: normal; font-size: 11.5px; font-weight: 700; color: #9A6A00; background: #FFF4DE; border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
 
 .fi.es.dn { border-bottom: 0; border-top: 10px solid #A9C9B6; }
+
+/* 어느 칸에 탈까 */
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 34px; align-items: center; }
+.finder { padding: 22px 22px 20px; }
+.finder .fq { font-size: 19px; font-weight: 800; color: var(--navy); letter-spacing: -.3px; }
+.frow { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.frow label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); min-width: 0; }
+.frow select { display: block; width: 100%; margin-top: 4px; font-family: inherit; font-size: 15px; font-weight: 700; color: var(--navy); background: var(--pale); border: 0; border-radius: 12px; padding: 10px 8px; cursor: pointer; min-width: 0; }
+.fans { margin-top: 14px; background: var(--orange-soft); border-radius: 16px; padding: 14px 16px; }
+.fans .fk { font-size: 12.5px; font-weight: 700; color: var(--orange); }
+.fans .fb { font-size: 28px; font-weight: 800; color: var(--navy); letter-spacing: -.5px; line-height: 1.25; margin-top: 2px; }
+.fans .fs { font-size: 14.5px; color: #333B49; margin-top: 6px; line-height: 1.5; }
+.tt { position: fixed; z-index: 60; display: none; pointer-events: none; background: var(--navy); color: #fff; font-size: 13px; font-weight: 500; border-radius: 10px; padding: 6px 10px; white-space: nowrap; box-shadow: 0 6px 18px rgba(23,38,74,.3); }
+.tt b { font-weight: 800; }
+.kbd { opacity: .8; }
+@media (hover: none) { .kbd { display: none; } }
+@media (max-width: 1040px) { .hero-grid { grid-template-columns: 1fr; gap: 22px; } }
+@media (max-width: 640px) { .fans .fb { font-size: 24px; } .frow { grid-template-columns: 1fr 1fr; } .frow label:first-child { grid-column: 1 / -1; } }
+
+.lg-tools { margin-top: 26px; overflow-x: auto; }
+.lg-tools + .ledger { margin-top: 12px; }
+.strip2 { cursor: crosshair; }

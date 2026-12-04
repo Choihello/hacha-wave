@@ -85,6 +85,48 @@ function facText(list) {
   const parts = Object.entries(by).map(([t, a]) => `${a.join('·')} ${t}`);
   return parts.map((p, k) => k < parts.length - 1 ? J(p, '과', '와') : p).join(' ');
 }
+// ---------- 어느 칸에 탈까 ----------
+const nearLoad = (c, f) => (c[f.car - 2] ?? 0) * .5 + c[f.car - 1] + (c[f.car] ?? 0) * .5;
+function pickCar(i) {
+  const m = M(), sl = state.slot, n = m.n[i][sl];
+  if (isOrigin(i)) return { big: '출발하는 역이에요', sub: `${DIRNAME[state.dir === '하행' ? '상행' : '하행']}으로 바꿔 보세요.` };
+  if (n < MINN) return { big: '기록이 적은 시간이에요', sub: '다른 시간을 골라 보세요.' };
+  const c = m.cars[i][sl], tot = m.tot[i][sl], [b0] = best3(c);
+  if (tot < 40) return { big: '어느 칸이나 괜찮아요', sub: `이 시간에는 열차 한 대에 ${tot}명쯤 내려요.` };
+  const fac = D.fac[ST[i].id]?.[state.dir]?.fac;
+  const us = fac ? fac.filter(f => f.type !== '엘리베이터' && f.out !== false && !(f.type === '에스컬레이터' && stoppedAt(i, f) > 0)) : [];
+  if (!us.length) {   // 계단 자료가 없는 역: 가장 덜 내리는 세 칸
+    let a0 = 0, mn = 1e9; for (let a = 0; a <= 7; a++) { const v = c[a] + c[a + 1] + c[a + 2]; if (v < mn) { mn = v; a0 = a; } }
+    return { big: `${a0 + 1}~${a0 + 3}번째 칸`, sub: `이 시간에 가장 덜 내리는 칸이에요. ${b0 + 1}~${b0 + 3}번째 칸 쪽이 붐벼요.` };
+  }
+  const calm = us.reduce((a, b) => nearLoad(c, b) < nearLoad(c, a) ? b : a), hot = us.reduce((a, b) => nearLoad(c, b) > nearLoad(c, a) ? b : a);
+  const types = [...new Set(us.filter(f => f.car === calm.car && f.door === calm.door).map(f => f.type))].join('·');
+  const lc = Math.round(nearLoad(c, calm)), lh = Math.round(nearLoad(c, hot));
+  const big = `${calm.car}번째 칸 ${calm.door}번 문`;
+  if (lh - lc < 15 || lc > lh * .75) return { big, sub: `내리면 바로 ${types} 앞이에요. 이 시간에는 계단마다 비슷하게 붐벼요.` };
+  return { big, sub: `내리면 바로 ${types} 앞이에요. 그 근처에서 ${lc}명쯤 내려요. ${hot.car}-${hot.door} 쪽은 ${lh}명이에요.`, calm };
+}
+function renderFinder() {
+  const i = idxOf(state.sid), r = pickCar(i);
+  $('fSt').value = state.sid; $('fDir').value = state.dir; $('fTime').value = state.slot;
+  $('fAns').innerHTML = `<div class="fk">${state.day === 'wd' ? '평일' : '주말'} ${hhmm(state.slot)} · ${ST[i].name} · ${DIRNAME[state.dir]}</div><div class="fb">${r.big}</div><div class="fs">${r.sub}</div>`;
+}
+$('fSt').innerHTML = ST.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+$('fTime').innerHTML = Array.from({ length: NSLOT }, (_, k) => `<option value="${k}">${hhmm(k)}</option>`).join('');
+$('fSt').onchange = e => { stop(); state.sid = e.target.value; render(); };
+$('fDir').onchange = e => { stop(); state.dir = e.target.value; syncSeg(); buildRows(); render(); };
+$('fTime').onchange = e => { stop(); setSlot(+e.target.value); };
+
+// ---------- 떠 있는 숫자 풍선(마우스) ----------
+const TT = document.createElement('div'); TT.className = 'tt'; document.body.appendChild(TT);
+function tip(e, html) { if (!html) { TT.style.display = 'none'; return; } TT.innerHTML = html; TT.style.display = 'block'; const w = TT.offsetWidth; TT.style.left = Math.min(innerWidth - w - 8, Math.max(8, e.clientX - w / 2)) + 'px'; TT.style.top = (e.clientY - TT.offsetHeight - 12) + 'px'; }
+$('rows').addEventListener('pointermove', e => {
+  const cell = e.pointerType === 'mouse' && e.target.closest('.cells i'); if (!cell) return tip(e);
+  const row = cell.closest('.row'), i = +row.dataset.i, k = [...cell.parentNode.children].indexOf(cell), m = M();
+  tip(e, isOrigin(i) || m.n[i][state.slot] < MINN ? '' : `<b>${ST[i].name}</b> ${k + 1}번째 칸 · ${Math.round(m.cars[i][state.slot][k])}명`);
+});
+$('rows').addEventListener('pointerleave', e => tip(e));
+
 function renderDetail() {
   const i = idxOf(state.sid), s = ST[i], m = M(), sl = state.slot, n = m.n[i][sl];
   const el = $('detail'), tw = toward(i), key = `${s.id}_${state.dir}`, A = ALERTS[key];
@@ -144,7 +186,10 @@ function renderDetail() {
   if (D.replay[key]) h += `<a class="btn orange" href="replay.html?st=${s.id}&dir=${encodeURIComponent(state.dir)}">승강장에서 재생해 보기 →</a>`;
   else if (!fac) h += `<p class="note">서울교통공사 구간 밖 역이라 계단 위치 자료가 없어요.</p>`;
   el.innerHTML = h;
-  $('spark').onclick = ev => { const r = ev.currentTarget.getBoundingClientRect(); setSlot(Math.floor((ev.clientX - r.left) / r.width * NSLOT)); };
+  const sp = $('spark'), spSlot = ev => { const r = sp.getBoundingClientRect(); return Math.max(0, Math.min(NSLOT - 1, Math.floor((ev.clientX - r.left) / r.width * NSLOT))); };
+  sp.onclick = ev => setSlot(spSlot(ev));
+  sp.onpointermove = ev => { if (ev.pointerType !== 'mouse') return; const k = spSlot(ev); tip(ev, N[k] >= MINN ? `<b>${slotLbl(k)}</b> 평균 ${T[k]}명 · 많은 날 ${P[k]}명` : `<b>${slotLbl(k)}</b> 기록 적음`); };
+  sp.onpointerleave = ev => tip(ev);
 }
 
 // ---------- 이 시간에 큰 역 ----------
@@ -179,7 +224,7 @@ function liftBox(i) {
   };
   return `<div class="liftbox"><div class="k">지금 보수 중인 승강기 ${off.length}대</div><ul>${off.map(line).join('')}</ul></div>`;
 }
-fetch('api/lifts').then(r => r.json()).then(d => { if (d.ok) { LIFTS.ok = true; LIFTS.list = d.list; renderDetail(); } }).catch(() => {});
+fetch('api/lifts').then(r => r.json()).then(d => { if (d.ok) { LIFTS.ok = true; LIFTS.list = d.list; renderDetail(); renderFinder(); } }).catch(() => {});
 
 // ---------- 지금 보기: 실시간 열차 위치(/api/trains) + 이 시간대 평균 ----------
 const trainsAt = i => LIVE.trains.filter(t => t.dir === state.dir && t.si === i && reaches(t, i));
@@ -224,7 +269,7 @@ $('bLive').onclick = () => { if (state.live) { leaveLive(); render(); } else ent
 // ---------- 조작 ----------
 function render() {
   $('nowLbl').textContent = slotLbl(state.slot); $('slot').value = state.slot;
-  paintRows(); renderDetail(); renderTop(); writeHash(); liveMsg();
+  paintRows(); renderDetail(); renderFinder(); renderTop(); writeHash(); liveMsg();
 }
 function setSlot(v) { leaveLive(); state.slot = Math.max(0, Math.min(NSLOT - 1, v)); render(); }
 function syncSeg() {
@@ -233,7 +278,7 @@ function syncSeg() {
 }
 let timer = null;
 function stop() { state.playing = false; clearInterval(timer); $('bPlay').textContent = '▶'; }
-function play() { leaveLive(); paintRows(); state.playing = true; $('bPlay').textContent = '❚❚'; timer = setInterval(() => { state.slot = (state.slot + 1) % NSLOT; $('nowLbl').textContent = slotLbl(state.slot); $('slot').value = state.slot; paintRows(); renderDetail(); }, 650); }
+function play() { leaveLive(); paintRows(); state.playing = true; $('bPlay').textContent = '❚❚'; timer = setInterval(() => { state.slot = (state.slot + 1) % NSLOT; $('nowLbl').textContent = slotLbl(state.slot); $('slot').value = state.slot; paintRows(); renderDetail(); renderFinder(); }, 650); }
 $('bPlay').onclick = () => state.playing ? (stop(), render()) : play();
 $('bPrev').onclick = () => { stop(); setSlot(state.slot - 1); };
 $('bNext').onclick = () => { stop(); setSlot(state.slot + 1); };
@@ -241,6 +286,21 @@ $('slot').max = NSLOT - 1;
 $('slot').oninput = e => { stop(); setSlot(+e.target.value); };
 document.querySelectorAll('#segDay button').forEach(b => b.onclick = () => { leaveLive(); state.day = b.dataset.v; syncSeg(); render(); });
 document.querySelectorAll('#segDir button').forEach(b => b.onclick = () => { state.dir = b.dataset.v; syncSeg(); buildRows(); render(); });
+
+// ---------- 키보드: ← → 시간, ↑ ↓ 역(노선 표 안에서), 스페이스 재생 ----------
+addEventListener('keydown', e => {
+  const t = e.target; if (e.metaKey || e.ctrlKey || e.altKey || t.matches('input, select, textarea')) return;
+  const inRows = !!t.closest('#rows');
+  if (e.key === 'ArrowLeft') { stop(); setSlot(state.slot - 1); }
+  else if (e.key === 'ArrowRight') { stop(); setSlot(state.slot + 1); }
+  else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && inRows) {
+    const o = order(), q = Math.max(0, Math.min(NS - 1, o.indexOf(idxOf(state.sid)) + (e.key === 'ArrowDown' ? 1 : -1)));
+    state.sid = ST[o[q]].id; stop(); render(); rowEls[o[q]].focus(); rowEls[o[q]].scrollIntoView({ block: 'nearest' });
+  }
+  else if (e.key === ' ' && (t === document.body || inRows)) { state.playing ? (stop(), render()) : play(); }
+  else return;
+  e.preventDefault();
+});
 
 readHash(); syncSeg(); buildRows(); render();
 if (new URLSearchParams(location.search).get('live')) enterLive();

@@ -13,8 +13,8 @@
 <meta property="og:site_name" content="하차 파도 지도">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="css/app.css?v=6">
-<link rel="stylesheet" href="css/replay.css?v=1">
+<link rel="stylesheet" href="css/app.css?v=7">
+<link rel="stylesheet" href="css/replay.css?v=2">
 </head>
 <body class="wide">
 <header class="top"><div class="wrap">
@@ -28,7 +28,7 @@
   <label class="pick"><span>시간</span><select id="selWin"></select></label>
   <div class="tl" id="tl"><div class="bar"></div><div class="fill" id="tlFill"></div><div id="tlTicks"></div><div class="knob" id="tlKnob"></div></div>
   <div class="clock num" id="clock">07:00:00</div>
-  <div class="ctl"><button class="ib play" id="bplay" aria-label="멈춤">❚❚</button><button class="ib" id="bslow" aria-label="느리게">−</button><span class="spd num" id="speedLbl">×20</span><button class="ib" id="bfast" aria-label="빠르게">+</button></div>
+  <div class="ctl"><button class="ib" id="bprevT" aria-label="이전 열차" title="이전 열차">⏮</button><button class="ib play" id="bplay" aria-label="멈춤">❚❚</button><button class="ib" id="bnextT" aria-label="다음 열차" title="다음 열차">⏭</button><button class="jump" id="bbig" hidden>큰 파도로</button><button class="ib" id="bslow" aria-label="느리게">−</button><span class="spd num" id="speedLbl">×20</span><button class="ib" id="bfast" aria-label="빠르게">+</button><label class="skip"><input type="checkbox" id="cSkip" checked>빈 승강장 건너뛰기</label></div>
 </div></div>
 
 <main class="wrap rmain">
@@ -41,7 +41,7 @@
           <div class="sc-top"><div class="title" id="scTitle">승강장</div><div class="sub" id="scSub"></div><div class="dirpill" id="dirPill"></div></div>
           <div class="alertpill" id="alertPill"></div>
           <div class="sc-legend"><span><i style="background:#17264A"></i>내린 사람</span><span><i style="background:#E8542A"></i>큰 파도 열차</span><span><i style="background:#17264A;border-radius:2px"></i>계단</span><span><i style="background:#2E8B57;border-radius:2px"></i>에스컬레이터</span><span><i style="background:#7A5195;border-radius:2px"></i>엘리베이터</span></div>
-          <div class="views" id="views"><button data-v="all" class="on">전체</button><button data-v="front">앞쪽 칸</button><button data-v="back">뒤쪽 칸</button><button data-v="top">위에서</button></div>
+          <div class="views" id="views"><button data-v="all" class="on">전체</button><button data-v="front">앞쪽 칸</button><button data-v="back">뒤쪽 칸</button><button data-v="top">위에서</button><button id="bzin" class="z" aria-label="확대">＋</button><button id="bzout" class="z" aria-label="축소">－</button></div>
           <div class="tipbox" id="tipbox"></div>
           <div id="nogl">이 브라우저에서는 3D 화면을 그릴 수 없어요.</div>
         </div>
@@ -75,12 +75,13 @@
     </aside>
   </div>
   <p class="note rnote" id="rnote"></p>
+  <p class="note rnote kbd">스페이스 재생·멈춤 · ← → 이전·다음 열차 · ↑ ↓ 속도 · 그림은 끌어서 돌리고 Ctrl+휠이나 두 손가락으로 확대해요</p>
 </main>
 
 <footer class="foot"><div class="wrap">
   <b>하차 파도 지도</b> · 2026년 6~7월 기록에 남은 하루를 다시 틀어요. 점 하나가 3명이고, 걷고 줄 서는 모습은 계단 폭을 가정해 그렸어요.<br>
   자료: 서울교통공사 「4호선 열차 칸별 혼잡도 정보」(공공데이터포털, 2026년 6~7월) · 빠른하차 정보 · 최광범이 개인으로 만들어 운영해요 · <a href="about.html">계산 방법</a>
 </div></footer>
-<script type="module" src="js/replay.js?v=8"></script>
+<script type="module" src="js/replay.js?v=9"></script>
 </body>
 </html>

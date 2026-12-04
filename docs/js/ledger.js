@@ -35,7 +35,9 @@ $('basis').textContent = `에스컬레이터 설치현황 ${E.basis} 기준 · �
 const LIFTS = { ok: false, list: [] };
 const stopped = r => LIFTS.ok && LIFTS.list.some(o => o.si === r.si && o.type === 'ES' && o.leave && !o.ok && o.doors.some(d => r.serves.some(v => v.dir === d.dir && v.car === d.car && v.door === d.door)));
 const bmax = Math.max(...rows.map(r => r.top.big));
-const draw = () => $('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레이터</div><div>문 앞 · 가장 붐비는 시간</div><div>열차 한 대</div><div>많은 날</div><div>부하 지수</div><div>설치</div><div>하루 흐름 <small>06시 → 23시</small></div></div>` + rows.map((r, i) => {
+const SORT = { idx: (a, b) => b.idx - a.idx || b.top.big - a.top.big, big: (a, b) => b.top.big - a.top.big, age: (a, b) => (b.age ?? -1) - (a.age ?? -1) || b.idx - a.idx, line: (a, b) => a.si - b.si || a.nos[0] - b.nos[0] };
+let sortKey = 'idx';
+const draw = () => { rows.sort(SORT[sortKey]); $('ledger').innerHTML = `<div class="lg-head"><div>순위</div><div>에스컬레이터</div><div>문 앞 · 가장 붐비는 시간</div><div>열차 한 대</div><div>많은 날</div><div>부하 지수</div><div>설치</div><div>하루 흐름 <small>06시 → 23시</small></div></div>` + rows.map((r, i) => {
   const d = r.top, other = r.dirs.slice(1);
   const link = (x) => `./#wd/${x.dir}/${hhmm(x.slot).replace(':', '')}/${r.sid}`;
   return `<div class="lg-row ${r.idx >= 1 ? 'hot' : ''}">
@@ -46,8 +48,13 @@ const draw = () => $('ledger').innerHTML = `<div class="lg-head"><div>순위</di
     <div class="v big num"><i class="lb">많은 날</i><i class="bar" style="width:${Math.round(d.big / bmax * 54)}px"></i>${d.big}명</div>
     <div class="v idx num"><i class="lb">지수</i>${r.idx.toFixed(1)}</div>
     <div class="yr num ${r.age >= 20 ? 'old' : ''}">${r.year ?? '–'}년<span>${r.age}년 됨</span></div>
-    <div class="strip2" title="15분마다 문 앞 하차">${r.prof.map(v => `<i style="background:${heat(v)}"></i>`).join('')}</div>
+    <div class="strip2" data-r="${i}">${r.prof.map(v => `<i style="background:${heat(v)}"></i>`).join('')}</div>
   </div>`;
-}).join('');
+}).join(''); };
 draw();
+document.querySelectorAll('#segSort button').forEach(b => b.onclick = () => { sortKey = b.dataset.v; document.querySelectorAll('#segSort button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+// 하루 흐름 띠에 마우스를 올리면 그 시각의 문 앞 하차
+const TT = document.createElement('div'); TT.className = 'tt'; document.body.appendChild(TT);
+$('ledger').addEventListener('pointermove', e => { const st = e.pointerType === 'mouse' && e.target.closest('.strip2'); if (!st) { TT.style.display = 'none'; return; } const r = rows[+st.dataset.r], b = st.getBoundingClientRect(), k = Math.max(0, Math.min(NSLOT - 1, Math.floor((e.clientX - b.left) / b.width * NSLOT))); TT.innerHTML = `<b>${hhmm(k)}</b> 문 앞 ${Math.round(r.prof[k])}명`; TT.style.display = 'block'; TT.style.left = Math.min(innerWidth - TT.offsetWidth - 8, Math.max(8, e.clientX - TT.offsetWidth / 2)) + 'px'; TT.style.top = (e.clientY - TT.offsetHeight - 12) + 'px'; });
+$('ledger').addEventListener('pointerleave', () => TT.style.display = 'none');
 fetch('api/lifts').then(r => r.json()).then(d => { if (!d.ok) return; LIFTS.ok = true; LIFTS.list = d.list; draw(); const n = rows.filter(stopped).length; $('liftNote').textContent = n ? `지금 장부의 에스컬레이터 가운데 ${n}대가 보수 중이에요.` : '지금 장부의 에스컬레이터는 모두 움직여요.'; }).catch(() => {});
