@@ -10,22 +10,29 @@ const DIRNAME = { 하행: '사당 방면', 상행: '진접 방면' };
 const MINN = 5;
 // 받침에 따라 조사 고르기: J('혜화', '을', '를') → 혜화를
 const J = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
-const state = { day: 'wd', dir: '하행', slot: 8, sid: 's16', playing: false, live: false };
+const state = { day: 'wd', dir: '하행', slot: 8, sid: 's16', from: null, playing: false, live: false };   // from = 타는 역(없으면 null)
 const LIVE = { trains: [], at: null, ok: false, reason: '', timer: null };
 const LIFTS = { ok: false, list: [] };   // 지금 멈춘 승강기(/api/lifts)
 
 // 주소에 상태를 담아 둔다: #wd/하행/0800/s16
+// 지금 보기일 때는 주소를 비워 둔다(다시 열면 그때의 지금이 나오게). 고른 역은 브라우저에 기억한다
 function readHash() {
   const h = decodeURIComponent(location.hash.slice(1)).split('/');
-  if (h.length < 4) return;
+  if (h.length < 4) return false;
   if (h[0] === 'wd' || h[0] === 'we') state.day = h[0];
   if (h[1] === '하행' || h[1] === '상행') state.dir = h[1];
   const t = +h[2].slice(0, 2) * 4 + Math.floor(+h[2].slice(2) / 15) - S0; if (t >= 0 && t < NSLOT) state.slot = t;
   if (ST.some(s => s.id === h[3])) state.sid = h[3];
+  if (h[4] && ST.some(s => s.id === h[4])) state.from = h[4];
+  return true;
 }
 const hhmm = sl => { const q = sl + S0; return String(q / 4 | 0).padStart(2, '0') + ':' + String(q % 4 * 15).padStart(2, '0'); };
 const slotLbl = sl => `${hhmm(sl)}~${hhmm(sl + 1)}`;
-function writeHash() { history.replaceState(null, '', `#${state.day}/${state.dir}/${hhmm(state.slot).replace(':', '')}/${state.sid}`); }
+function writeHash() {
+  history.replaceState(null, '', state.live ? location.pathname : `#${state.day}/${state.dir}/${hhmm(state.slot).replace(':', '')}/${state.sid}${state.from ? '/' + state.from : ''}`);
+  try { localStorage.setItem('hw:last', JSON.stringify({ sid: state.sid, dir: state.dir, from: state.from })); } catch (e) {}
+}
+function readLast() { try { const o = JSON.parse(localStorage.getItem('hw:last') || 'null'); if (!o) return; if (ST.some(s => s.id === o.sid)) state.sid = o.sid; if (o.dir === '하행' || o.dir === '상행') state.dir = o.dir; if (o.from && ST.some(s => s.id === o.from)) state.from = o.from; } catch (e) {} }
 
 // 색: 칸마다 내리는 사람 0 → 100명
 const STOPS = [[0, [239, 235, 228]], [12, [250, 221, 208]], [35, [245, 160, 128]], [65, [232, 84, 42]], [100, [140, 32, 10]]];
@@ -48,6 +55,9 @@ const idxOf = sid => ST.findIndex(s => s.id === sid);
 const toward = i => state.dir === '하행' ? (ST[i + 1]?.name ?? '남태령') : (ST[i - 1]?.name ?? null);
 const isTerm = i => D.terminus[state.dir].includes(ST[i].name);
 const isOrigin = i => i === (state.dir === '하행' ? 0 : NS - 1);   // 그 방향 열차가 출발하는 역
+// 타는 역은 내릴 역보다 앞(상류)에 있어야 한다. 어긋나면 비운다
+function checkFrom() { if (!state.from) return; const a = idxOf(state.from), b = idxOf(state.sid); if (a === b || (b > a ? '하행' : '상행') !== state.dir) state.from = null; }
+function dirFromStations() { if (!state.from) return false; const a = idxOf(state.from), b = idxOf(state.sid); if (a === b) { state.from = null; return false; } const d = b > a ? '하행' : '상행'; if (d === state.dir) return false; state.dir = d; return true; }
 
 // ---------- 노선 표 ----------
 let rowEls = [];
@@ -57,7 +67,7 @@ function buildRows() {
     const s = ST[i], b = document.createElement('button');
     b.className = 'row'; b.dataset.i = i; b.type = 'button';
     b.innerHTML = `<div class="nm ${s.transfer.length ? 'tr' : ''}">${s.name}${s.transfer.length ? `<small>환승</small>` : ''}<em>열차</em></div><div class="cells">${'<i></i>'.repeat(10)}</div><div class="tot"><span class="num"></span><i></i></div>`;
-    b.onclick = () => { state.sid = s.id; stop(); render(); if (narrow()) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    b.onclick = () => { state.sid = s.id; checkFrom(); stop(); render(); if (narrow()) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
     box.appendChild(b); rowEls[i] = b;
   }
   $('dirHint').textContent = '· 위에서 아래로 달려요';
@@ -106,20 +116,33 @@ function pickCar(i) {
   const calm = us.reduce((a, b) => nearLoad(c, b) < nearLoad(c, a) ? b : a), hot = us.reduce((a, b) => nearLoad(c, b) > nearLoad(c, a) ? b : a);
   const types = [...new Set(us.filter(f => f.car === calm.car && f.door === calm.door).map(f => f.type))].join('·');
   const lc = Math.round(nearLoad(c, calm)), lh = Math.round(nearLoad(c, hot));
-  const big = `${calm.car}번째 칸 ${calm.door}번 문`;
-  if (lh - lc < 15 || lc > lh * .75) return { big, sub: `내리면 바로 ${types} 앞이에요. 이 시간에는 계단마다 비슷하게 붐벼요.` };
-  return { big, sub: `내리면 바로 ${types} 앞이에요. 그 근처에서 ${lc}명쯤 내려요. ${hot.car}-${hot.door} 쪽은 ${lh}명이에요.`, calm };
+  const big = `${calm.car}번째 칸 ${calm.door}번 문`, door = `${calm.car}-${calm.door}`;
+  if (lh - lc < 15 || lc > lh * .75) return { big, door, sub: `내리면 바로 ${types} 앞이에요. 이 시간에는 계단마다 비슷하게 붐벼요.` };
+  return { big, door, sub: `내리면 바로 ${types} 앞이에요. 그 근처에서 ${lc}명쯤 내려요. ${hot.car}-${hot.door} 쪽은 ${lh}명이에요.` };
+}
+// 엘리베이터: 몇 번 문 앞인지와 지금 멈췄는지
+function elevText(i) {
+  const fac = D.fac[ST[i].id]?.[state.dir]?.fac; if (!fac) return '';
+  const ev = fac.filter(f => f.type === '엘리베이터'); if (!ev.length) return '';
+  const part = ev.map(f => `${f.car}번째 칸 ${f.door}번 문${stoppedAt(i, f) > 0 ? '(지금 보수 중)' : ''}`).join(', ');
+  return `엘리베이터는 ${part} 앞이에요.`;
 }
 function renderFinder() {
-  const i = idxOf(state.sid), r = pickCar(i);
-  $('fSt').value = state.sid; $('fDir').value = state.dir; $('fTime').value = state.slot;
-  $('fAns').innerHTML = `<div class="fk">${state.day === 'wd' ? '평일' : '주말'} ${hhmm(state.slot)} · ${ST[i].name} · ${DIRNAME[state.dir]}</div><div class="fb">${r.big}</div><div class="fs">${r.sub}</div>`;
+  const i = idxOf(state.sid), r = pickCar(i), fromName = state.from ? ST[idxOf(state.from)].name : '';
+  $('fFrom').value = state.from || ''; $('fSt').value = state.sid; $('fTime').value = state.live ? 'now' : state.slot;
+  const board = r.door && fromName ? ` ${fromName} 승강장에서 바닥의 <b>${r.door}</b> 앞에 서면 돼요.` : '';
+  const tr = state.live && LIVE.ok && state.from ? approachText(idxOf(state.from)) : '';
+  const ev = elevText(i);
+  $('fAns').innerHTML = `<div class="fk">${state.live ? '지금 · ' : ''}${state.day === 'wd' ? '평일' : '주말'} ${hhmm(state.slot)} · ${fromName ? fromName + ' → ' : ''}${ST[i].name} · ${DIRNAME[state.dir]}</div><div class="fb">${r.big}</div><div class="fs">${r.sub}${board}</div>${tr ? `<div class="fe live">${tr}</div>` : ''}${ev ? `<div class="fe">${ev}</div>` : ''}`;
 }
 $('fSt').innerHTML = ST.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-$('fTime').innerHTML = Array.from({ length: NSLOT }, (_, k) => `<option value="${k}">${hhmm(k)}</option>`).join('');
-$('fSt').onchange = e => { stop(); state.sid = e.target.value; render(); };
-$('fDir').onchange = e => { stop(); state.dir = e.target.value; syncSeg(); buildRows(); render(); };
-$('fTime').onchange = e => { stop(); setSlot(+e.target.value); };
+$('fFrom').innerHTML = '<option value="">고르기</option>' + ST.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+$('fTime').innerHTML = '<option value="now">지금</option>' + Array.from({ length: NSLOT }, (_, k) => `<option value="${k}">${hhmm(k)}</option>`).join('');
+// 타는 역과 내릴 역을 고르면 방향이 정해진다
+const stationsChanged = () => { stop(); const ch = dirFromStations(); checkFrom(); if (ch) { syncSeg(); buildRows(); } render(); };
+$('fSt').onchange = e => { state.sid = e.target.value; stationsChanged(); };
+$('fFrom').onchange = e => { state.from = e.target.value || null; stationsChanged(); };
+$('fTime').onchange = e => { stop(); if (e.target.value === 'now') enterLive(); else setSlot(+e.target.value); };
 
 // ---------- 떠 있는 숫자 풍선(마우스) ----------
 const TT = document.createElement('div'); TT.className = 'tt'; document.body.appendChild(TT);
@@ -203,7 +226,7 @@ function renderTop() {
   list.sort((a, b) => b.v - a.v);
   $('twDesc').textContent = `${state.day === 'wd' ? '평일' : '주말'} ${slotLbl(sl)} · 열차 한 대 기준 · 두 방향 모두`;
   $('topwaves').innerHTML = list.slice(0, 5).map((o, r) => { const [b0] = best3(o.c); return `<button class="card tw" data-i="${o.i}" data-d="${o.d}"><div class="r">${r + 1} · ${DIRNAME[o.d]}</div><div class="s">${ST[o.i].name}</div><div class="v num">${o.v}<small>명 · ${b0 + 1}~${b0 + 3}번째 칸</small></div></button>`; }).join('');
-  document.querySelectorAll('.tw').forEach(b => b.onclick = () => { stop(); const ch = state.dir !== b.dataset.d; state.dir = b.dataset.d; state.sid = ST[+b.dataset.i].id; if (ch) { syncSeg(); buildRows(); } render(); $('line').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  document.querySelectorAll('.tw').forEach(b => b.onclick = () => { stop(); const ch = state.dir !== b.dataset.d; state.dir = b.dataset.d; state.sid = ST[+b.dataset.i].id; checkFrom(); if (ch) { syncSeg(); buildRows(); } render(); $('line').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 }
 
 // ---------- 지금 멈춘 승강기 ----------
@@ -238,11 +261,18 @@ function reaches(t, i) { return !(t.dir === '상행' && t.to === '당고개' && 
 const HOLI = new Set(['2026-12-25', '2027-01-01', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-03-01', '2027-05-05', '2027-05-13', '2027-06-06', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27']);
 function kstNow() { const d = new Date(Date.now() + 9 * 3600e3), dow = d.getUTCDay(), h = d.getUTCHours(), m = d.getUTCMinutes(), holi = HOLI.has(d.toISOString().slice(0, 10)); return { dow, h, m, holi, off: dow === 0 || dow === 6 || holi, slot: Math.max(0, Math.min(NSLOT - 1, h * 4 + (m / 15 | 0) - S0)), out: h * 4 + (m / 15 | 0) < S0 || h * 4 + (m / 15 | 0) >= S0 + NSLOT }; }
 function toNow() { const k = kstNow(); state.day = k.off ? 'we' : 'wd'; state.slot = k.slot; LIVE.out = k.out; LIVE.holi = k.holi; LIVE.hm = String(k.h).padStart(2, '0') + ':' + String(k.m).padStart(2, '0'); }
+// 이 역에 서 있거나 들어오는 열차, 없으면 가장 가까운 앞쪽(상류) 열차부터
+function approaching(i) { const fwd = state.dir === '하행' ? 1 : -1; return LIVE.trains.filter(t => t.dir === state.dir && reaches(t, i) && ((i - t.si) * fwd > 0 || (t.si === i && t.st !== 2))).sort((a, b) => (i - a.si) * fwd - (i - b.si) * fwd); }
+// 타는 역 기준 한 줄: "혜화에는 열차가 2역 앞 성신여대입구에 있어요"
+function approachText(i) {
+  const fwd = state.dir === '하행' ? 1 : -1, c = approaching(i), nm = ST[i].name; if (!c.length) return `${J(nm, '으로', '로')} 오는 열차가 아직 이 구간에 없어요.`;
+  const t = c[0], gap = (i - t.si) * fwd;
+  return gap === 0 ? `${nm}에 열차가 ${t.st === 1 ? '서 있어요' : '들어오고 있어요'}.` : `${nm}에 올 열차가 <b>${gap}역 앞 ${ST[t.si].name}</b>에 있어요.`;
+}
 function liveBox(i) {
   if (!state.live || !LIVE.ok || isOrigin(i)) return '';
   const fwd = state.dir === '하행' ? 1 : -1;
-  // 이 역에 서 있거나 들어오는 열차, 없으면 가장 가까운 앞쪽(상류) 열차
-  const cand = LIVE.trains.filter(t => t.dir === state.dir && reaches(t, i) && ((i - t.si) * fwd > 0 || (t.si === i && t.st !== 2))).sort((a, b) => (i - a.si) * fwd - (i - b.si) * fwd);
+  const cand = approaching(i);
   if (!cand.length) return `<div class="livebox"><div class="k">지금 들어오는 열차</div>이 방향 열차가 아직 이 구간에 들어오지 않았어요.</div>`;
   const t = cand[0], gap = (i - t.si) * fwd, m = M(), sl = state.slot, ok = m.n[i][sl] >= MINN;
   const where = gap === 0 ? (t.st === 1 ? '<b>지금 이 역에 서 있어요.</b>' : '<b>지금 들어오고 있어요.</b>') : (t.st === 2 ? `<b>${gap}역 앞 ${J(ST[t.si].name, '을', '를')}</b> 떠났어요.` : `<b>${gap}역 앞 ${ST[t.si].name}</b>에 ${t.st === 1 ? '서 있어요' : '들어가고 있어요'}.`);
@@ -291,7 +321,7 @@ $('bNext').onclick = () => { stop(); setSlot(state.slot + 1); };
 $('slot').max = NSLOT - 1;
 $('slot').oninput = e => { stop(); setSlot(+e.target.value); };
 document.querySelectorAll('#segDay button').forEach(b => b.onclick = () => { leaveLive(); state.day = b.dataset.v; syncSeg(); render(); });
-document.querySelectorAll('#segDir button').forEach(b => b.onclick = () => { state.dir = b.dataset.v; syncSeg(); buildRows(); render(); });
+document.querySelectorAll('#segDir button').forEach(b => b.onclick = () => { state.dir = b.dataset.v; checkFrom(); syncSeg(); buildRows(); render(); });
 
 // ---------- 키보드: ← → 시간, ↑ ↓ 역(노선 표 안에서), 스페이스 재생 ----------
 addEventListener('keydown', e => {
@@ -301,12 +331,14 @@ addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') { stop(); setSlot(state.slot + 1); }
   else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && inRows) {
     const o = order(), q = Math.max(0, Math.min(NS - 1, o.indexOf(idxOf(state.sid)) + (e.key === 'ArrowDown' ? 1 : -1)));
-    state.sid = ST[o[q]].id; stop(); render(); rowEls[o[q]].focus(); rowEls[o[q]].scrollIntoView({ block: 'nearest' });
+    state.sid = ST[o[q]].id; checkFrom(); stop(); render(); rowEls[o[q]].focus(); rowEls[o[q]].scrollIntoView({ block: 'nearest' });
   }
   else if (e.key === ' ' && (t === document.body || inRows)) { state.playing ? (stop(), render()) : play(); }
   else return;
   e.preventDefault();
 });
 
-readHash(); syncSeg(); buildRows(); render();
-if (new URLSearchParams(location.search).get('live')) enterLive();
+// 주소에 시간이 들어 있으면 그대로, 없으면 기억해 둔 역과 지금 시간으로 연다
+const hadHash = readHash(); if (!hadHash) readLast();
+checkFrom(); syncSeg(); buildRows(); render();
+if (!hadHash || new URLSearchParams(location.search).get('live')) enterLive();
